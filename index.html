@@ -321,7 +321,7 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
           <div class="lg-input"><span>♙</span><input type="password" id="lgPass2" autocomplete="new-password" dir="ltr"></div>
         </div>
         <div class="lg-opts">
-          <label><input type="checkbox" id="lgRemember"><span data-i18n="remember"></span></label>
+          <label hidden><input type="checkbox" id="lgRemember"><span data-i18n="remember"></span></label>
           <span data-i18n="private"></span>
         </div>
         <button type="submit" class="lg-submit"><span data-i18n="loginButton"></span><span class="lg-arrow">→</span></button>
@@ -424,7 +424,7 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 /* Supabase connection (anon key is safe in the browser; access is controlled by RLS) */
 const SUPABASE_URL='https://qqvyqyxfrdbbpsoykrqy.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxdnlxeXhmcmRiYnBzb3lrcnF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTI5MDcsImV4cCI6MjExMjA2ODkwN30.HyGAhSJMKYwTEh6dbchcFqKG0ZLjPJIINaLqjSbuZHY';
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}});
 const KEY='gympro_v1';
 const waDef=()=>({cc:'20',days:[7,3,1,0],auto:false,url:'',token:'',log:{},hist:[],tpl:{welcome:'أهلاً {name} 👋\nنورتنا في {gym}!\nكود عضويتك: {code}\nباقتك: {plan} وبتنتهي في {end}.',soon:'أهلاً {name} 👋\nاشتراكك في {gym} {when}.\nجدد دلوقتي عشان متنقطعش عن التمرين 💪',expired:'أهلاً {name}، اشتراكك في {gym} انتهى بتاريخ {end}.\nتقدر تجدد في أي وقت، وإحنا في انتظارك 💪'}});
 const defaults=()=>({members:[],plans:[{id:'p1',name:'شهري',days:30,price:300},{id:'p2',name:'3 شهور',days:90,price:800},{id:'p3',name:'سنوي',days:365,price:2500}],payments:[],expenses:[],attendance:[],trainers:[],settings:{gym:'GYM MANAGER'},wa:waDef(),seq:0});
@@ -655,7 +655,7 @@ function pageMembers(){
     <button class="member-stat ${mFilter==='bad'?'chosen':''}" data-mf="bad"><span class="member-stat-icon red">!</span><span><small>اشتراكات منتهية</small><b>${fmt(counts.bad)}</b></span></button>
   </section>
   <section class="panel member-list-panel">
-    <div class="member-tools-top"><div><h3>قائمة الأعضاء</h3><p>عرض ${fmt(rows.length)} من ${fmt(all.length)} عضو</p></div><div class="row">${can('member.export')?'<button class="ghost-btn" id="mExport">⇩ تصدير CSV</button>':''}<button class="ghost-btn" id="mPrint">▤ طباعة البطاقات</button></div></div>
+    <div class="member-tools-top"><div><h3>قائمة الأعضاء</h3><p>عرض ${fmt(rows.length)} من ${fmt(all.length)} عضو</p></div><div class="row">${can('member.export')?'<button class="ghost-btn" id="mExport">⇩ تصدير CSV</button>':''}<button class="ghost-btn" id="mPrint">▤ طباعة البطاقات</button><button class="ghost-btn" id="mCloud">☁ حفظ الكروت على Supabase</button></div></div>
     <div class="member-filters">
       <label class="member-search"><span>⌕</span><input id="memberSearch" value="${esc(localQ)}" placeholder="ابحث بالاسم أو الموبايل أو كود العضوية..."></label>
       <select class="select" id="mFilterSel" aria-label="فلترة الحالة"><option value="all">كل الحالات</option><option value="ok">نشط</option><option value="warn">قرب ينتهي</option><option value="bad">منتهي</option></select>
@@ -679,6 +679,7 @@ function pageMembers(){
   $('#mAdd').onclick=addMemberModal;
   $('#mAddEmpty')?.addEventListener('click',addMemberModal);
   $('#mPrint').onclick=()=>printCards(rows);
+  $('#mCloud').onclick=()=>uploadAllCards(rows);
   if($('#mExport'))$('#mExport').onclick=()=>download('gym-members-'+today()+'.csv',csvText,'text/csv;charset=utf-8');
   $('#mFilterSel').onchange=e=>{mFilter=e.target.value;pageMembers()};
   $('#memberSearch').oninput=()=>{const pos=$('#memberSearch').selectionStart;pageMembers();const input=$('#memberSearch');input.focus();input.setSelectionRange(pos,pos)};
@@ -838,19 +839,54 @@ function c128(t){const v=[104];for(const ch of String(t)){const c=ch.charCodeAt(
 function barcodeSVG(t,h){const p=c128(t);let x=10,r='';for(let i=0;i<p.length;i++){const w=+p[i];if(i%2===0)r+=`<rect x="${x}" width="${w}" height="${h}"/>`;x+=w}return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x+10} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect width="${x+10}" height="${h}" fill="#fff"/><g fill="#000">${r}</g></svg>`}
 const cardHTML=m=>`<div class="idc"><div class="idc-h"><span>${esc(db.settings.gym)}</span><span>${esc(m.code)}</span></div><div class="idc-n">${esc(m.name)}</div><div class="idc-s">${esc((plan(m.planId)||{}).name||'')} · ينتهي ${fmtDate(m.end)}</div>${barcodeSVG(m.code,70)}<div class="idc-c">${esc(m.code)}</div></div>`;
 function cardModal(id){const m=memberById(id);if(!m)return;
-  $('#modal').innerHTML=`<h3>كارت العضو</h3>${cardHTML(m)}<div class="modal-actions"><button class="primary-btn" id="cPrint">طباعة</button><button class="ghost-btn" id="cWa">واتساب</button><button class="ghost-btn" id="cPng">حفظ PNG</button><button class="ghost-btn" id="cX">إغلاق</button></div>`;
+  uploadCard(m).catch(e=>notify('الكارت متحفظش على Supabase: '+(e.message||e)));
+  $('#modal').innerHTML=`<h3>كارت العضو</h3>${cardHTML(m)}<div class="modal-actions"><button class="primary-btn" id="cPrint">طباعة</button><button class="ghost-btn" id="cWa">إرسال الكارت واتساب</button><button class="ghost-btn" id="cCopy">نسخ الكارت</button><button class="ghost-btn" id="cPng">حفظ PNG</button><button class="ghost-btn" id="cX">إغلاق</button></div>`;
   $('#modalBg').classList.add('show');pushModal();
-  $('#cX').onclick=()=>closeModal();$('#cPrint').onclick=()=>printCards([m]);$('#cPng').onclick=()=>savePNG(m);$('#cWa').onclick=()=>waModal(id)}
+  $('#cX').onclick=()=>closeModal();$('#cPrint').onclick=()=>printCards([m]);$('#cPng').onclick=()=>savePNG(m);$('#cCopy').onclick=()=>copyCard(m);$('#cWa').onclick=()=>shareCard(m,waFill(W().tpl.welcome,m))}
 function printCards(list){if(!list.length){notify('لا يوجد أعضاء للطباعة');return}
   $('#printArea').innerHTML=list.map(cardHTML).join('');
   const done=()=>{$('#printArea').innerHTML='';removeEventListener('afterprint',done)};addEventListener('afterprint',done);setTimeout(()=>print(),150)}
 function cardBlob(m){return new Promise(res=>{const img=new Image();
-  img.onload=()=>{const c=document.createElement('canvas');c.width=900;c.height=420;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,900,420);x.fillStyle='#111';x.textAlign='center';x.font='700 38px Cairo,Tahoma,sans-serif';x.fillText(m.name,450,64);x.drawImage(img,50,100,800,200);x.font='600 34px monospace';x.fillText(m.code,450,360);c.toBlob(res)};
+  img.onload=()=>{const c=document.createElement('canvas');c.width=1012;c.height=638;const x=c.getContext('2d'),font=(w,n)=>x.font=w+' '+n+'px Cairo,Tahoma,sans-serif';
+    x.fillStyle='#fff';x.fillRect(0,0,1012,638);x.fillStyle='#0b0e0c';x.fillRect(0,0,1012,150);x.fillStyle='#b6ff3b';x.fillRect(0,150,1012,10);
+    x.textAlign='center';x.direction='rtl';font(800,54);x.fillText(db.settings.gym,506,96,940);
+    x.fillStyle='#111';font(800,50);x.fillText(m.name,506,240,940);
+    x.fillStyle='#555';font(600,30);x.fillText(((plan(m.planId)||{}).name||'')+' · ينتهي '+fmtDate(m.end),506,296,940);
+    x.drawImage(img,106,335,800,210);
+    x.fillStyle='#111';x.direction='ltr';x.font='700 40px monospace';x.fillText(m.code,506,600);
+    x.strokeStyle='#d5d5d5';x.lineWidth=2;x.strokeRect(1,1,1010,636);c.toBlob(res)};
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(barcodeSVG(m.code,120))})}
+async function uploadCard(m){
+  const {error}=await sb.storage.from('cards').upload(m.code+'.png',await cardBlob(m),{upsert:true,contentType:'image/png'});
+  if(error)throw error;
+}
+let cardsUploading=false;
+async function uploadAllCards(list){
+  if(cardsUploading)return;
+  if(!list.length){notify('لا يوجد أعضاء');return}
+  cardsUploading=true;
+  let done=0;
+  try{for(const m of list){await uploadCard(m);notify('جاري حفظ الكروت '+(++done)+' / '+list.length)}notify('تم حفظ '+done+' كارت على Supabase')}
+  catch(e){notify('تعذر حفظ الكروت: '+(e.message||e))}
+  cardsUploading=false;
+}
+async function copyCard(m){
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':cardBlob(m)})]);notify('تم نسخ الكارت')}
+  catch(e){notify('المتصفح مسمحش بالنسخ. استخدم حفظ PNG')}
+}
 async function savePNG(m){const b=await cardBlob(m),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='barcode-'+m.code+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-async function shareCard(m,text){const b=await cardBlob(m),f=new File([b],'card-'+m.code+'.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text});waMark(m,'card');return}catch(e){if(e.name==='AbortError')return}}
-  await savePNG(m);if(waPhone(m.phone))window.open(waLink(m,text),'_blank');notify('اتحفظت صورة الكارت — أرفقها في محادثة واتساب');waMark(m,'card')}
+async function shareCard(m,text){
+  if(!waPhone(m.phone)){notify('مفيش رقم موبايل للعضو');return}
+  const blob=cardBlob(m);
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare){
+    const f=new File([await blob],'card-'+m.code+'.png',{type:'image/png'});
+    if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text});waMark(m,'card');return}catch(e){if(e.name==='AbortError')return}}
+  }
+  let copied=false;
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);copied=true}catch(e){await savePNG(m)}
+  window.open(waLink(m,text),'_blank');
+  notify(copied?'الكارت اتنسخ — في المحادثة دوس Ctrl+V وبعدها إرسال':'اتحفظت صورة الكارت — أرفقها في المحادثة');
+  waMark(m,'card')}
 
 let lastScan=null,AC;
 function beep(k){try{navigator.vibrate&&navigator.vibrate(k==='ok'?60:[80,60,80]);AC=AC||new (window.AudioContext||webkitAudioContext)();(k==='ok'||k==='warn'?[880]:[220,170]).forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+i*.18);o.stop(AC.currentTime+i*.18+.12)})}catch(e){}}
@@ -1223,7 +1259,7 @@ async function lgRegister(btn){
     if(error){lgMsg(/already/i.test(error.message)?t.exists:t.fail+error.message,'err');return}
     if(data.user&&data.user.identities&&!data.user.identities.length){lgMsg(t.exists,'err');return}
     const needsConfirm=!data.session;
-    if(data.session)await sb.auth.signOut();
+    if(data.session)await sb.auth.signOut({scope:'local'});
     lgSignup=false;$('#lgForm').reset();lgSetRole(role);await lgCheckFree();
     lgMsg(needsConfirm?t.confirm:t.done,'ok');
   }catch(err){lgMsg(t.fail+(err.message||err),'err')}
@@ -1253,8 +1289,8 @@ $('#lgForm').addEventListener('submit',async e=>{
     const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
     if(error){fail(LG[lgLang].bad);return}
     const prof=await getProfile(data.user.id);
-    if(!prof||!prof.is_active){await sb.auth.signOut();lgMsg(SU[lgLang].pending+(prof?' (is_active=false)':' (no profile row: '+data.user.email+')'),'err');return}
-    if(prof.role!==role){await sb.auth.signOut();fail(lgLang==='ar'?'نوع الحساب لا يطابق صلاحياتك':'Account type does not match your permissions');return}
+    if(!prof||!prof.is_active){await sb.auth.signOut({scope:'local'});lgMsg(SU[lgLang].pending+(prof?' (is_active=false)':' (no profile row: '+data.user.email+')'),'err');return}
+    if(prof.role!==role){await sb.auth.signOut({scope:'local'});fail(lgLang==='ar'?'نوع الحساب لا يطابق صلاحياتك':'Account type does not match your permissions');return}
     lgFails=0;lgMsg(LG[lgLang].ok,'ok');
     await loadRemote(prof.role);
     enterApp({role:prof.role,email:data.user.email,v:0});
@@ -1286,7 +1322,7 @@ function signOut(){
   try{localStorage.removeItem(KEY)}catch(e){}
   db=defaults();resetSnap();
   showLogin();
-  sb.auth.signOut();
+  sb.auth.signOut({scope:'local'});
 }
 async function initAuth(){
   document.body.classList.add('auth-out');
