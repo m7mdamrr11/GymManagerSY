@@ -403,7 +403,12 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="importFile" accept=".json" hidden>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+/* Supabase connection (anon key is safe in the browser; access is controlled by RLS) */
+const SUPABASE_URL='https://qqvyqyxfrdbbpsoykrqy.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxdnlxeXhmcmRiYnBzb3lrcnF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTI5MDcsImV4cCI6MjExMjA2ODkwN30.HyGAhSJMKYwTEh6dbchcFqKG0ZLjPJIINaLqjSbuZHY';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const KEY='gympro_v1';
 const waDef=()=>({cc:'20',days:[7,3,1,0],auto:false,url:'',token:'',log:{},hist:[],tpl:{welcome:'أهلاً {name} 👋\nنورتنا في {gym}!\nكود عضويتك: {code}\nباقتك: {plan} وبتنتهي في {end}.',soon:'أهلاً {name} 👋\nاشتراكك في {gym} {when}.\nجدد دلوقتي عشان متنقطعش عن التمرين 💪',expired:'أهلاً {name}، اشتراكك في {gym} انتهى بتاريخ {end}.\nتقدر تجدد في أي وقت، وإحنا في انتظارك 💪'}});
 const defaults=()=>({members:[],plans:[{id:'p1',name:'شهري',days:30,price:300},{id:'p2',name:'3 شهور',days:90,price:800},{id:'p3',name:'سنوي',days:365,price:2500}],payments:[],expenses:[],attendance:[],trainers:[],settings:{gym:'GYM MANAGER'},wa:waDef(),seq:0});
