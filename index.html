@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090b0a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png"><meta name="apple-mobile-web-app-title" content="GYM MANAGER">
 <title>GYM MANAGER | لوحة التحكم</title>
 <style>
 :root{--bg:#090b0a;--panel:#111512;--panel2:#151a16;--line:#252c26;--green:#b6ff3b;--green2:#8bd51e;--text:#f4f6f2;--muted:#929b91;--red:#ff6868;--orange:#ffbf5e;--radius:18px}
@@ -38,6 +39,7 @@
 .ghost-btn{border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:#dfe4dc;font-size:13px;padding:10px 13px}.ghost-btn:hover{border-color:#b6ff3b55}
 .act{border:1px solid var(--line);background:#171c18;color:#cfd6cb;border-radius:8px;width:30px;height:30px;font-size:13px;margin-left:4px}.act:hover{border-color:#b6ff3b66;color:var(--green)}.act.del:hover{border-color:var(--red);color:var(--red)}
 .mobile-menu{display:none}
+.install-btn[hidden]{display:none!important}.install-btn{white-space:nowrap}
 .empty-row td{text-align:center;color:var(--muted);padding:38px 10px;font-size:13.5px}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}.card h3{margin:0 0 10px;font-size:15px}.card .price{font-size:26px;font-weight:800;color:var(--green)}.card .price small{font-size:13px;color:var(--muted);font-weight:normal}.card p{font-size:13px;color:var(--muted);margin:8px 0 14px}
@@ -272,7 +274,7 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
       <div class="lg-logo lg-mobile-brand"><div class="lg-mark">G</div><span class="lg-gym">GYM MANAGER</span></div>
       <div class="lg-top">
         <div class="lg-status"><span class="lg-dot"></span><span data-i18n="systemStatus"></span></div>
-        <button type="button" class="lg-lang" id="lgLang" aria-label="Change language"></button>
+        <button type="button" class="lg-lang" id="lgLang" aria-label="Change language"></button><button type="button" class="lg-lang install-btn" hidden title="تثبيت التطبيق">⬇ تثبيت التطبيق</button>
       </div>
 
       <div class="lg-welcome">
@@ -354,7 +356,7 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 </aside>
 <main class="main">
   <header class="topbar"><div style="display:flex;gap:12px;align-items:flex-start"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="فتح القائمة">☰</button><div class="heading"><div class="eyebrow">GYM MANAGEMENT / OVERVIEW</div><h1 id="pageTitle">أهلاً بيك في لوحة التحكم 👋</h1><p>دي نظرة سريعة على أداء الجيم وحالة الاشتراكات النهارده.</p></div></div>
-    <div class="top-actions"><label class="search"><span>⌕</span><input id="searchInput" placeholder="ابحث..." aria-label="بحث"></label><button class="icon-btn" id="notifBtn" aria-label="الإشعارات"><svg class="i"><use href="#i-bell"/></svg></button><div class="profile"><div class="avatar" id="pfAv">A</div><div><b id="pfName">مدير النظام</b><small id="pfRole">Administrator</small></div></div></div>
+    <div class="top-actions"><button type="button" class="icon-btn install-btn" hidden title="تثبيت التطبيق" aria-label="تثبيت التطبيق">⬇</button><label class="search"><span>⌕</span><input id="searchInput" placeholder="ابحث..." aria-label="بحث"></label><button class="icon-btn" id="notifBtn" aria-label="الإشعارات"><svg class="i"><use href="#i-bell"/></svg></button><div class="profile"><div class="avatar" id="pfAv">A</div><div><b id="pfName">مدير النظام</b><small id="pfRole">Administrator</small></div></div></div>
   </header>
 
   <div class="page show" id="page-dashboard">
@@ -414,7 +416,62 @@ const waDef=()=>({cc:'20',days:[7,3,1,0],auto:false,url:'',token:'',log:{},hist:
 const defaults=()=>({members:[],plans:[{id:'p1',name:'شهري',days:30,price:300},{id:'p2',name:'3 شهور',days:90,price:800},{id:'p3',name:'سنوي',days:365,price:2500}],payments:[],expenses:[],attendance:[],trainers:[],settings:{gym:'GYM MANAGER'},wa:waDef(),seq:0});
 let db;
 try{db=Object.assign(defaults(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){db=defaults()}
-function save(){setTimeout(()=>typeof updateBadge==="function"&&updateBadge());try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){notify('تعذر الحفظ في المتصفح')}}
+function save(){scheduleSync();setTimeout(()=>typeof updateBadge==="function"&&updateBadge());try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){notify('تعذر الحفظ في المتصفح')}}
+
+/* ===== Supabase sync engine ===== */
+const SB_ORDER=['plans','trainers','members','payments','expenses','attendance'];
+const SB_MAP={
+ plans:{to:p=>({id:p.id,name:p.name,days:+p.days,price:+p.price||0}),from:r=>({id:r.id,name:r.name,days:r.days,price:+r.price})},
+ trainers:{to:t=>({id:t.id,name:t.name,phone:t.phone||'',spec:t.spec||'',salary:+t.salary||0}),from:r=>({id:r.id,name:r.name,phone:r.phone,spec:r.spec,salary:+r.salary})},
+ members:{to:m=>({id:m.id,code:m.code,name:m.name,phone:m.phone||'',email:m.email||'',plan_id:m.planId||null,trainer_id:m.trainerId||null,start_date:m.start,end_date:m.end,joined:m.joined||null,notes:m.notes||'',created_at:m.created?new Date(m.created).toISOString():undefined}),
+  from:r=>({id:r.id,code:r.code,name:r.name,phone:r.phone,email:r.email,planId:r.plan_id||'',trainerId:r.trainer_id||'',start:r.start_date,end:r.end_date,joined:r.joined||r.start_date,notes:r.notes,created:Date.parse(r.created_at)})},
+ payments:{to:p=>({id:p.id,member_id:p.memberId,amount:+p.amount,pay_date:p.date,method:p.method||'',note:p.note||''}),from:r=>({id:r.id,memberId:r.member_id,amount:+r.amount,date:r.pay_date,method:r.method,note:r.note})},
+ expenses:{to:e=>({id:e.id,title:e.title,amount:+e.amount,exp_date:e.date,category:e.category||'',method:e.method||'',note:e.note||'',created_ms:e.created||null}),from:r=>({id:r.id,title:r.title,amount:+r.amount,date:r.exp_date,category:r.category,method:r.method,note:r.note,created:r.created_ms})},
+ attendance:{to:a=>({id:a.id,member_id:a.memberId,att_date:a.date,ts:a.ts||null}),from:r=>({id:r.id,memberId:r.member_id,date:r.att_date,ts:r.ts})}
+};
+let sbSnap={},sbSettingsSnap='',sbTimer=null,sbBusy=false,sbAgain=false;
+function resetSnap(){SB_ORDER.forEach(t=>sbSnap[t]=new Map());sbSettingsSnap=''}
+resetSnap();
+const settingsRow=()=>({id:1,gym_name:(db.settings&&db.settings.gym)||'GYM MANAGER',wa:db.wa||{},extra:{owner:db.settings.owner||'',phone:db.settings.phone||'',addr:db.settings.addr||''}});
+function scheduleSync(){try{if(!AUTH)return}catch(e){return}clearTimeout(sbTimer);sbTimer=setTimeout(syncNow,600)}
+async function syncNow(){
+  if(sbBusy){sbAgain=true;return}
+  sbBusy=true;
+  try{
+    for(const t of SB_ORDER){
+      const rows=(db[t]||[]).map(SB_MAP[t].to),ch=rows.filter(r=>sbSnap[t].get(r.id)!==JSON.stringify(r));
+      if(ch.length){const {error}=await sb.from(t).upsert(ch);if(error)throw error;ch.forEach(r=>sbSnap[t].set(r.id,JSON.stringify(r)))}
+    }
+    for(const t of [...SB_ORDER].reverse()){
+      const live=new Set((db[t]||[]).map(x=>x.id)),gone=[...sbSnap[t].keys()].filter(id=>!live.has(id));
+      if(gone.length){const {error}=await sb.from(t).delete().in('id',gone);if(error)throw error;gone.forEach(id=>sbSnap[t].delete(id))}
+    }
+    if(AUTH.role==='admin'){
+      const row=settingsRow(),js=JSON.stringify(row);
+      if(js!==sbSettingsSnap){const {error}=await sb.from('app_settings').upsert(row);if(error)throw error;sbSettingsSnap=js}
+    }
+  }catch(err){notify('تعذر الحفظ على السيرفر: '+(err.message||err))}
+  sbBusy=false;
+  if(sbAgain){sbAgain=false;scheduleSync()}
+}
+async function fetchAll(t){let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select('*').order('id').range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000)break;from+=1000}return out}
+async function loadRemote(role){
+  const local=db;resetSnap();
+  const res=await Promise.all(SB_ORDER.map(fetchAll));
+  const st=await sb.from('app_settings').select('*').eq('id',1).maybeSingle();
+  const d=defaults();
+  SB_ORDER.forEach((t,i)=>{d[t]=res[i].map(SB_MAP[t].from);d[t].forEach(x=>sbSnap[t].set(x.id,JSON.stringify(SB_MAP[t].to(x))))});
+  const row=st.data||{};
+  d.settings={gym:row.gym_name||'GYM MANAGER',...(row.extra||{})};
+  d.wa=Object.assign(waDef(),row.wa||{});
+  db=d;
+  sbSettingsSnap=JSON.stringify(settingsRow());
+  if(role==='admin'&&!d.members.length&&!d.payments.length&&local&&local.members&&local.members.length&&confirm('السيرفر فاضي ويوجد بيانات محفوظة في المتصفح ('+local.members.length+' عضو). ترفعها للسيرفر؟')){
+    db=Object.assign(defaults(),local);db.settings=Object.assign({gym:'GYM MANAGER'},local.settings||{});delete db.settings.accounts;
+    sbSettingsSnap='';syncNow();
+  }
+}
+async function getProfile(id){const {data}=await sb.from('staff_profiles').select('role,is_active').eq('id',id).maybeSingle();return data}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(+n||0).toLocaleString('en-US');
@@ -434,7 +491,7 @@ const fmtDate=s=>s?new Date(s+'T00:00:00').toLocaleDateString('ar-EG',{year:'num
 let Q='';
 function notify(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>t.classList.remove('show'),2600)}
 const match=(obj)=>!Q||Object.values(obj).join(' ').toLowerCase().includes(Q);
-function nextMemberCode(){db.seq=(db.seq||0)+1;return 'M-'+String(db.seq).padStart(4,'0')}
+function nextMemberCode(){let mx=db.seq||0;db.members.forEach(m=>{const n=parseInt(String(m.code).replace(/\D/g,''),10);if(n>mx)mx=n});db.seq=mx+1;return 'M-'+String(db.seq).padStart(4,'0')}
 function addPayment(memberId,amount,note,method,date){if(+amount>0)db.payments.push({id:uid(),memberId,amount:+amount,date:date||today(),method:method||'كاش',note:note||''})}
 const monthKey=s=>s.slice(0,7);
 function revenueByMonth(offset){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-offset);const k=ymd(d).slice(0,7);return db.payments.filter(p=>monthKey(p.date)===k).reduce((a,p)=>a+p.amount,0)}
@@ -902,20 +959,8 @@ function pageSettings(){
   <div style="height:8px"></div>${fld('باسورد المدير الحالي (للتأكيد) *','cur','password','','required dir="ltr" autocomplete="current-password"')}<p id="accMsg" style="min-height:20px;margin:8px 0;font-size:13px"></p><button class="primary-btn" type="submit">حفظ الحسابات</button><small style="display:block;margin-top:10px;color:var(--muted)">الباسورد 8 حروف/أرقام على الأقل. احتفظ بيه في مكان آمن — مفيش طريقة لاسترجاعه، وتغيير باسورد الاستقبال بيسجّل خروجه تلقائيًا.</small></form></section>
   <section class="panel table-panel" style="max-width:520px"><div class="panel-head"><div><h3>الأمان</h3><p>${db.settings.pin?'رمز الدخول مفعّل':'النظام غير محمي برمز دخول'}</p></div></div><div class="row" style="margin-top:16px"><button class="ghost-btn" id="pinBtn">${db.settings.pin?'تغيير / إزالة الرمز':'تفعيل رمز الدخول'}</button>${db.settings.pin?'<button class="ghost-btn" id="lockBtn">قفل الآن</button>':''}</div></section>`;
   $('#setForm').onsubmit=e=>{e.preventDefault();db.settings.gym=e.target.gym.value.trim()||'GYM MANAGER';db.settings.owner=e.target.owner.value.trim();db.settings.phone=e.target.phone.value.trim();db.settings.addr=e.target.addr.value.trim();save();applyBrand();notify('تم الحفظ')};
-  $('#accForm').onsubmit=e=>{e.preventDefault();if(!need('accounts.manage'))return;
-    const f=e.target,msg=$('#accMsg'),err=t=>{msg.textContent=t;msg.style.color='var(--red)'},cur=accOf('admin');
-    if(hsh(f.cur.value)!==cur.h){err('باسورد المدير الحالي غلط');return}
-    const ae=f.aEmail.value.trim().toLowerCase(),re=f.rEmail.value.trim().toLowerCase(),ok=x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
-    if(!ok(ae)||!ok(re)){err('اكتب إيميل صحيح للحسابين');return}
-    if(ae===re){err('إيميل المدير والاستقبال لازم يكونوا مختلفين');return}
-    const ap=f.aPass.value,rp=f.rPass.value;
-    for(const [n,pw,em] of [['المدير',ap,ae],['الاستقبال',rp,re]]){if(pw&&(pw.length<8||pw.toLowerCase()===em)){err('باسورد '+n+' لازم يكون 8 حروف أو أرقام على الأقل');return}}
-    const old=getAccounts(),o=r=>old.find(a=>a.role===r);
-    const next=[{role:'admin',email:ae,h:ap?hsh(ap):o('admin').h,v:(o('admin').v||0)+(ap?1:0)},{role:'reception',email:re,h:rp?hsh(rp):o('reception').h,v:(o('reception').v||0)+(rp?1:0)}];
-    db.settings.accounts=next;save();
-    AUTH=next[0];const sess=JSON.stringify({role:'admin',email:ae,v:next[0].v});
-    try{sessionStorage.setItem('gp_auth',sess);const ls=JSON.parse(localStorage.getItem('gp_auth')||'null');if(ls&&ls.role==='admin')localStorage.setItem('gp_auth',sess)}catch(x){}
-    f.aPass.value='';f.rPass.value='';f.cur.value='';msg.textContent='';notify('تم حفظ الحسابات')};
+  {const sec=$('#accForm').closest('section');sec.innerHTML=`<div class="panel-head"><div><h3>حساب الدخول</h3><p>الحسابات بتتدار من Supabase (Authentication) — هنا تقدر تغيّر باسوردك</p></div></div><form id="pwForm" style="margin-top:12px">${fld('باسورد جديد (8 على الأقل)','np','password','','required minlength="8" dir="ltr" autocomplete="new-password"')}<button class="primary-btn" type="submit">تغيير الباسورد</button></form>`;
+  $('#pwForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:e.target.np.value});if(error){notify('تعذر التغيير: '+error.message);return}e.target.reset();notify('تم تغيير الباسورد')}}
   $('#bkExp').onclick=()=>{db.settings.lastBackup=today();save();download('gym-backup-'+today()+'.json',JSON.stringify(db),'application/json')};
   $('#pinBtn').onclick=pinModal;if($('#lockBtn'))$('#lockBtn').onclick=lock;
   $('#bkImp').onclick=()=>$('#importFile').click();
@@ -1080,18 +1125,23 @@ function lgMsg(t,cls){const m=$('#lgMsg');m.textContent=t||'';m.className='lg-me
 document.querySelectorAll('.lg-role').forEach(b=>b.addEventListener('click',()=>lgSetRole(b.dataset.role)));
 $('#lgLang').addEventListener('click',()=>{lgLang=lgLang==='ar'?'en':'ar';try{localStorage.setItem('gp_lang',lgLang)}catch(e){}lgApply();lgMsg('')});
 $('#lgForgot').addEventListener('click',e=>{e.preventDefault();lgMsg(LG[lgLang].forgot)});
-$('#lgForm').addEventListener('submit',e=>{
+$('#lgForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const email=$('#lgEmail').value.trim().toLowerCase(),pass=$('#lgPass').value,role=$('#lgRole').value;
+  const email=$('#lgEmail').value.trim().toLowerCase(),pass=$('#lgPass').value,role=$('#lgRole').value,btn=e.target.querySelector('[type=submit]');
   const wait=Math.ceil((lgLockUntil-Date.now())/1000);
   if(wait>0){lgMsg(lgLang==='ar'?'محاولات كتير غلط — جرّب بعد '+wait+' ثانية':'Too many attempts. Try again in '+wait+'s','err');return}
-  const acc=getAccounts().find(a=>a.role===role&&a.email===email&&a.h===hsh(pass));
-  if(!acc){if(++lgFails>=5){lgFails=0;lgLockUntil=Date.now()+30000}lgMsg(LG[lgLang].bad,'err');return}
-  lgFails=0;
-  lgMsg(LG[lgLang].ok,'ok');
-  const sess=JSON.stringify({role:acc.role,email:acc.email,v:acc.v||0});
-  try{sessionStorage.setItem('gp_auth',sess);if($('#lgRemember').checked)localStorage.setItem('gp_auth',sess);else localStorage.removeItem('gp_auth')}catch(err){}
-  setTimeout(()=>enterApp(acc),300);
+  const fail=t=>{if(++lgFails>=5){lgFails=0;lgLockUntil=Date.now()+30000}lgMsg(t,'err')};
+  if(btn)btn.disabled=true;
+  try{
+    const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error){fail(LG[lgLang].bad);return}
+    const prof=await getProfile(data.user.id);
+    if(!prof||!prof.is_active||prof.role!==role){await sb.auth.signOut();fail(lgLang==='ar'?'نوع الحساب لا يطابق صلاحياتك':'Account type does not match your permissions');return}
+    lgFails=0;lgMsg(LG[lgLang].ok,'ok');
+    await loadRemote(prof.role);
+    enterApp({role:prof.role,email:data.user.email,v:0});
+  }catch(err){lgMsg((lgLang==='ar'?'تعذر الاتصال بالسيرفر: ':'Server error: ')+(err.message||err),'err')}
+  finally{if(btn)btn.disabled=false}
 });
 function enterApp(acc){
   AUTH=acc;
@@ -1101,7 +1151,6 @@ function enterApp(acc){
   $('#pfRole').textContent=acc.role==='admin'?'Administrator':'Reception';
   $('#lgPass').value='';
   applyBrand();show('dashboard');authInit();
-  if(acc.role==='admin'&&!(db.settings&&db.settings.accounts)){show('settings');setTimeout(()=>notify('مهم: غيّر إيميل وباسورد الدخول من "حسابات الدخول" قبل ما تبدأ'),400)}
 }
 function showLogin(){
   AUTH=null;
@@ -1114,14 +1163,39 @@ function signOut(){
   try{sessionStorage.removeItem('gp_auth');sessionStorage.removeItem('gp_ok');localStorage.removeItem('gp_auth')}catch(e){}
   closeModal(true);$('#lockOv').classList.remove('show');document.body.classList.remove('locked');
   document.querySelectorAll('.page:not(#page-dashboard)').forEach(x=>x.innerHTML='');
+  try{localStorage.removeItem(KEY)}catch(e){}
+  db=defaults();resetSnap();
+  showLogin();
+  sb.auth.signOut();
+}
+async function initAuth(){
+  document.body.classList.add('auth-out');
+  try{localStorage.removeItem('gp_auth');sessionStorage.removeItem('gp_auth')}catch(e){}
+  try{
+    const {data}=await sb.auth.getSession();
+    if(data.session){
+      const p=await getProfile(data.session.user.id);
+      if(p&&p.is_active){await loadRemote(p.role);enterApp({role:p.role,email:data.session.user.email,v:0});return}
+    }
+  }catch(e){}
   showLogin();
 }
-function initAuth(){
-  let s=null;
-  try{s=JSON.parse(sessionStorage.getItem('gp_auth')||localStorage.getItem('gp_auth')||'null')}catch(e){}
-  const acc=s&&getAccounts().find(a=>a.role===s.role&&a.email===s.email&&(s.v||0)===(a.v||0));
-  if(acc)enterApp(acc);else showLogin();
-}
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&AUTH)signOut()});
 applyBrand();show('dashboard');labelCells();updateBadge();initAuth();
+
+/* ===== PWA: تثبيت كتطبيق ===== */
+let deferredInstall=null;
+const installBtns=document.querySelectorAll('.install-btn');
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+function showInstall(on){installBtns.forEach(b=>b.hidden=!on)}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(!isStandalone())showInstall(true)});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;showInstall(false);notify('تم تثبيت التطبيق')});
+if(isIOS&&!isStandalone())showInstall(true);
+installBtns.forEach(b=>b.addEventListener('click',async()=>{
+  if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;showInstall(false)}
+  else if(isIOS)notify('من Safari: اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"');
+}));
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body></html>
