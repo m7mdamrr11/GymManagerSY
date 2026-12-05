@@ -204,6 +204,11 @@ body.auth-out>*:not(#loginScreen):not(svg):not(script){display:none!important}
 #loginScreen[dir=rtl] .lg-arrow{display:inline-block;transform:scaleX(-1)}
 .lg-message{min-height:18px;margin:0;font-size:13px;text-align:center}
 .lg-message.err{color:var(--red)}.lg-message.ok{color:var(--green)}
+#loginScreen [hidden]{display:none!important}
+.lg-switch{margin:0;font-size:13px;text-align:center;color:var(--muted)}
+.lg-switch button{background:none;border:0;padding:4px;color:var(--green);font:inherit;font-weight:700;cursor:pointer}
+#loginScreen.signup{overflow-y:auto}
+#loginScreen.signup .lg-note,#loginScreen.signup .lg-divider{display:none}
 .lg-divider{display:flex;align-items:center;gap:12px;color:#667066;font-size:11.5px;letter-spacing:1.5px}
 .lg-divider i{flex:1;height:1px;background:var(--line)}
 .lg-divider p{margin:0}
@@ -299,6 +304,10 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 
       <form class="lg-form" id="lgForm" novalidate>
         <input type="hidden" id="lgRole" value="admin">
+        <div class="lg-group lg-su" hidden>
+          <label for="lgName" data-su="nameLabel"></label>
+          <div class="lg-input"><span>♙</span><input type="text" id="lgName" autocomplete="name" maxlength="60"></div>
+        </div>
         <div class="lg-group">
           <label for="lgEmail" data-i18n="emailLabel"></label>
           <div class="lg-input"><span>✉</span><input type="email" id="lgEmail" data-i18n-ph="emailPh" autocomplete="username" dir="ltr" required></div>
@@ -307,12 +316,17 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
           <div class="lg-label-row"><label for="lgPass" data-i18n="passwordLabel"></label><a href="#" id="lgForgot" data-i18n="forgotPassword"></a></div>
           <div class="lg-input"><span>♙</span><input type="password" id="lgPass" data-i18n-ph="passPh" autocomplete="current-password" dir="ltr" required></div>
         </div>
+        <div class="lg-group lg-su" hidden>
+          <label for="lgPass2" data-su="pass2Label"></label>
+          <div class="lg-input"><span>♙</span><input type="password" id="lgPass2" autocomplete="new-password" dir="ltr"></div>
+        </div>
         <div class="lg-opts">
           <label><input type="checkbox" id="lgRemember"><span data-i18n="remember"></span></label>
           <span data-i18n="private"></span>
         </div>
         <button type="submit" class="lg-submit"><span data-i18n="loginButton"></span><span class="lg-arrow">→</span></button>
         <p class="lg-message" id="lgMsg" role="status"></p>
+        <p class="lg-switch"><span id="lgSwitchText"></span> <button type="button" id="lgSwitch"></button></p>
       </form>
 
       <div class="lg-divider"><i></i><p data-i18n="authorized"></p><i></i></div>
@@ -416,7 +430,7 @@ const waDef=()=>({cc:'20',days:[7,3,1,0],auto:false,url:'',token:'',log:{},hist:
 const defaults=()=>({members:[],plans:[{id:'p1',name:'شهري',days:30,price:300},{id:'p2',name:'3 شهور',days:90,price:800},{id:'p3',name:'سنوي',days:365,price:2500}],payments:[],expenses:[],attendance:[],trainers:[],settings:{gym:'GYM MANAGER'},wa:waDef(),seq:0});
 let db;
 try{db=Object.assign(defaults(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){db=defaults()}
-function save(){scheduleSync();setTimeout(()=>typeof updateBadge==="function"&&updateBadge());try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){notify('تعذر الحفظ في المتصفح')}}
+function save(){liveRev++;scheduleSync();setTimeout(()=>typeof updateBadge==="function"&&updateBadge());try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){notify('تعذر الحفظ في المتصفح')}}
 
 /* ===== Supabase sync engine ===== */
 const SB_ORDER=['plans','trainers','members','payments','expenses','attendance'];
@@ -471,7 +485,59 @@ async function loadRemote(role){
     sbSettingsSnap='';syncNow();
   }
 }
-async function getProfile(id){const {data}=await sb.from('staff_profiles').select('role,is_active').eq('id',id).maybeSingle();return data}
+/* ===== تحديث مباشر بين الأجهزة ===== */
+let liveRev=0,liveChannel=null,liveTimer=null,livePulling=false;
+function liveSoon(ms){clearTimeout(liveTimer);liveTimer=setTimeout(livePull,ms||700)}
+function liveDirty(){
+  const changed=SB_ORDER.some(t=>{const rows=(db[t]||[]).map(SB_MAP[t].to);return rows.length!==sbSnap[t].size||rows.some(r=>sbSnap[t].get(r.id)!==JSON.stringify(r))});
+  return changed||(AUTH.role==='admin'&&JSON.stringify(settingsRow())!==sbSettingsSnap);
+}
+function liveUserBusy(){
+  if($('#modalBg').classList.contains('show')||document.body.classList.contains('locked'))return true;
+  const a=document.activeElement;
+  if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
+  return !((a.id==='scanInput'||a.id==='searchInput')&&!a.value);
+}
+async function livePull(){
+  if(!AUTH)return;
+  if(livePulling||sbBusy||liveUserBusy()){liveSoon(2000);return}
+  if(liveDirty()){syncNow();liveSoon(5000);return}
+  livePulling=true;
+  const who=AUTH,rev=liveRev;
+  try{
+    const res=await Promise.all(SB_ORDER.map(fetchAll));
+    const st=await sb.from('app_settings').select('*').eq('id',1).maybeSingle();
+    if(st.error)throw st.error;
+    if(AUTH!==who)return;
+    if(rev!==liveRev||sbBusy||liveUserBusy()){liveSoon(2000);return}
+    const next={},snap={};
+    SB_ORDER.forEach((t,i)=>{next[t]=res[i].map(SB_MAP[t].from);snap[t]=new Map(next[t].map(x=>[x.id,JSON.stringify(SB_MAP[t].to(x))]))});
+    const row=st.data,settings=row?{...db.settings,gym:row.gym_name||'GYM MANAGER',...(row.extra||{})}:db.settings;
+    const wa=row?Object.assign(waDef(),row.wa||{}):db.wa;
+    const sig=(m,se,w)=>JSON.stringify([SB_ORDER.map(t=>[...m[t].values()].sort()),se.gym,se.owner||'',se.phone||'',se.addr||'',w]);
+    const nowSnap={};SB_ORDER.forEach(t=>nowSnap[t]=sbSnap[t]);
+    if(sig(snap,settings,wa)===sig(nowSnap,db.settings,db.wa))return;
+    Object.assign(db,next);db.settings=settings;db.wa=wa;
+    sbSnap=snap;sbSettingsSnap=JSON.stringify(settingsRow());
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+    applyBrand();updateBadge();
+    if(current!=='settings'&&current!=='reports'){const y=window.scrollY;refresh();window.scrollTo(0,y)}
+  }catch(e){/* مفيش نت: هنحاول تاني */}
+  finally{livePulling=false}
+}
+function liveStart(){
+  liveStop();
+  let ch=sb.channel('gym-live');
+  [...SB_ORDER,'app_settings'].forEach(t=>{ch=ch.on('postgres_changes',{event:'*',schema:'public',table:t},()=>liveSoon())});
+  liveChannel=ch.subscribe(status=>{if(status==='SUBSCRIBED')liveSoon()});
+}
+function liveStop(){clearTimeout(liveTimer);if(liveChannel){sb.removeChannel(liveChannel);liveChannel=null}}
+addEventListener('online',()=>liveSoon());
+addEventListener('focus',()=>liveSoon());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveSoon()});
+setInterval(()=>{if(!document.hidden)livePull()},30000);
+
+async function getProfile(id){const {data,error}=await sb.from('staff_profiles').select('role,is_active').eq('id',id).maybeSingle();if(error)throw error;return data}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(+n||0).toLocaleString('en-US');
@@ -1112,10 +1178,60 @@ function lgApply(){
   L.querySelectorAll('[data-i18n]').forEach(e=>{e.innerHTML=d[e.dataset.i18n]});
   L.querySelectorAll('[data-i18n-ph]').forEach(e=>{e.placeholder=d[e.dataset.i18nPh]});
   $('#lgLang').textContent=d.langBtn;
+  lgMode();
   const g=(db.settings&&db.settings.gym)||'GYM MANAGER';
   L.querySelectorAll('.lg-gym').forEach(e=>{e.textContent=g});
   if(document.body.classList.contains('auth-out'))document.title=g+' | '+d.titleSuffix;
 }
+/* ===== إنشاء حساب ===== */
+const SU={
+ar:{welcome:'حساب جديد<span>.</span>',subtitle:'حساب واحد للمدير وواحد للاستقبال.',nameLabel:'الاسم',pass2Label:'تأكيد كلمة المرور',submit:'إنشاء الحساب',q:'معندكش حساب؟',go:'إنشاء حساب',back:'عندك حساب؟',goBack:'تسجيل الدخول',fill:'املأ كل البيانات',email:'اكتب بريد إلكتروني صحيح',short:'كلمة المرور لازم 8 حروف على الأقل',same:'كلمتا المرور غير متطابقتين',wait:'جاري إنشاء الحساب...',done:'تم إنشاء الحساب. سجل دخولك دلوقتي',confirm:'أكد بريدك من الرسالة اللي هتوصلك، وبعدها سجل دخولك',exists:'البريد ده مسجل قبل كده',fail:'تعذر إنشاء الحساب: ',pending:'الحساب غير مفعل'},
+en:{welcome:'New account<span>.</span>',subtitle:'One admin account and one reception account.',nameLabel:'NAME',pass2Label:'CONFIRM PASSWORD',submit:'Create account',q:"Don't have an account?",go:'Sign up',back:'Already have an account?',goBack:'Sign in',fill:'Fill in all fields',email:'Enter a valid email',short:'Password must be at least 8 characters',same:'Passwords do not match',wait:'Creating account...',done:'Account created. Sign in now',confirm:'Confirm your email from the message we sent, then sign in',exists:'This email is already registered',fail:'Could not create account: ',pending:'This account is not active'}
+};
+let lgSignup=false,lgFree=[];
+function lgMode(){
+  const L=$('#loginScreen'),t=SU[lgLang],d=LG[lgLang];
+  if(!lgFree.length)lgSignup=false;
+  L.classList.toggle('signup',lgSignup);
+  L.querySelector('.lg-switch').hidden=!lgFree.length;
+  L.querySelectorAll('.lg-role').forEach(b=>b.hidden=lgSignup&&!lgFree.includes(b.dataset.role));
+  if(lgSignup&&!lgFree.includes($('#lgRole').value))lgSetRole(lgFree[0]);
+  L.querySelectorAll('.lg-su').forEach(e=>e.hidden=!lgSignup);
+  ['.lg-opts','#lgForgot'].forEach(q=>L.querySelector(q).hidden=lgSignup);
+  L.querySelectorAll('[data-su]').forEach(e=>{e.textContent=t[e.dataset.su]});
+  L.querySelector('.lg-welcome h2').innerHTML=lgSignup?t.welcome:d.welcome;
+  L.querySelector('.lg-welcome p').textContent=lgSignup?t.subtitle:d.subtitle;
+  L.querySelector('.lg-submit [data-i18n]').textContent=lgSignup?t.submit:d.loginButton;
+  $('#lgPass').autocomplete=lgSignup?'new-password':'current-password';
+  $('#lgSwitchText').textContent=lgSignup?t.back:t.q;
+  $('#lgSwitch').textContent=lgSignup?t.goBack:t.go;
+}
+async function lgCheckFree(){
+  const {data,error}=await sb.rpc('signup_roles');
+  lgFree=!error&&Array.isArray(data)?data:[];
+  lgMode();
+}
+async function lgRegister(btn){
+  const t=SU[lgLang],name=$('#lgName').value.trim(),email=$('#lgEmail').value.trim().toLowerCase(),pass=$('#lgPass').value,role=$('#lgRole').value;
+  if(!name||!email||!pass){lgMsg(t.fill,'err');return}
+  if(!$('#lgEmail').checkValidity()){lgMsg(t.email,'err');return}
+  if(pass.length<8){lgMsg(t.short,'err');return}
+  if(pass!==$('#lgPass2').value){lgMsg(t.same,'err');return}
+  btn.disabled=true;lgMsg(t.wait);
+  try{
+    const {data,error}=await sb.auth.signUp({email,password:pass,options:{data:{full_name:name,signup_role:role}}});
+    if(error){lgMsg(/already/i.test(error.message)?t.exists:t.fail+error.message,'err');return}
+    if(data.user&&data.user.identities&&!data.user.identities.length){lgMsg(t.exists,'err');return}
+    const needsConfirm=!data.session;
+    if(data.session)await sb.auth.signOut();
+    lgSignup=false;$('#lgForm').reset();lgSetRole(role);await lgCheckFree();
+    lgMsg(needsConfirm?t.confirm:t.done,'ok');
+  }catch(err){lgMsg(t.fail+(err.message||err),'err')}
+  finally{btn.disabled=false}
+}
+lgCheckFree().catch(()=>{});
+$('#lgSwitch').addEventListener('click',()=>{lgSignup=!lgSignup;$('#lgPass').value='';$('#lgPass2').value='';lgMsg('');lgMode()});
+
 function lgSetRole(r){
   $('#lgRole').value=r;
   document.querySelectorAll('.lg-role').forEach(b=>{const on=b.dataset.role===r;b.classList.toggle('active',on);b.setAttribute('aria-pressed',on)});
@@ -1127,6 +1243,7 @@ $('#lgLang').addEventListener('click',()=>{lgLang=lgLang==='ar'?'en':'ar';try{lo
 $('#lgForgot').addEventListener('click',e=>{e.preventDefault();lgMsg(LG[lgLang].forgot)});
 $('#lgForm').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(lgSignup){await lgRegister(e.target.querySelector('[type=submit]'));return}
   const email=$('#lgEmail').value.trim().toLowerCase(),pass=$('#lgPass').value,role=$('#lgRole').value,btn=e.target.querySelector('[type=submit]');
   const wait=Math.ceil((lgLockUntil-Date.now())/1000);
   if(wait>0){lgMsg(lgLang==='ar'?'محاولات كتير غلط — جرّب بعد '+wait+' ثانية':'Too many attempts. Try again in '+wait+'s','err');return}
@@ -1136,7 +1253,8 @@ $('#lgForm').addEventListener('submit',async e=>{
     const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
     if(error){fail(LG[lgLang].bad);return}
     const prof=await getProfile(data.user.id);
-    if(!prof||!prof.is_active||prof.role!==role){await sb.auth.signOut();fail(lgLang==='ar'?'نوع الحساب لا يطابق صلاحياتك':'Account type does not match your permissions');return}
+    if(!prof||!prof.is_active){await sb.auth.signOut();lgMsg(SU[lgLang].pending+(prof?' (is_active=false)':' (no profile row: '+data.user.email+')'),'err');return}
+    if(prof.role!==role){await sb.auth.signOut();fail(lgLang==='ar'?'نوع الحساب لا يطابق صلاحياتك':'Account type does not match your permissions');return}
     lgFails=0;lgMsg(LG[lgLang].ok,'ok');
     await loadRemote(prof.role);
     enterApp({role:prof.role,email:data.user.email,v:0});
@@ -1150,16 +1268,18 @@ function enterApp(acc){
   try{sessionStorage.setItem('gp_ok','1')}catch(e){}
   $('#pfRole').textContent=acc.role==='admin'?'Administrator':'Reception';
   $('#lgPass').value='';
-  applyBrand();show('dashboard');authInit();
+  applyBrand();show('dashboard');authInit();liveStart();
 }
 function showLogin(){
   AUTH=null;
   document.body.classList.add('auth-out');
   delete document.body.dataset.role;
-  $('#lgForm').reset();lgSetRole('admin');lgMsg('');lgApply();
+  lgSignup=false;$('#lgForm').reset();lgSetRole('admin');lgMsg('');lgApply();
+  lgCheckFree().catch(()=>{});
   setTimeout(()=>$('#lgEmail').focus(),50);
 }
 function signOut(){
+  liveStop();
   try{sessionStorage.removeItem('gp_auth');sessionStorage.removeItem('gp_ok');localStorage.removeItem('gp_auth')}catch(e){}
   closeModal(true);$('#lockOv').classList.remove('show');document.body.classList.remove('locked');
   document.querySelectorAll('.page:not(#page-dashboard)').forEach(x=>x.innerHTML='');

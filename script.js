@@ -150,26 +150,146 @@ function updateRoleSelection() {
 }
 
 
+/* SUPABASE */
+
+const SUPABASE_URL = "https://qqvyqyxfrdbbpsoykrqy.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxdnlxeXhmcmRiYnBzb3lrcnF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTI5MDcsImV4cCI6MjExMjA2ODkwN30.HyGAhSJMKYwTEh6dbchcFqKG0ZLjPJIINaLqjSbuZHY";
+
+/* اسم ملف لوحة التحكم (ملف النظام الكبير) اللي بيتفتح بعد تسجيل الدخول */
+const APP_URL = "app.html";
+
+const sbReady = new Promise((resolve, reject) => {
+    const make = () => resolve(window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+
+    if (window.supabase) return make();
+
+    const tag = document.createElement("script");
+    tag.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+    tag.onload = make;
+    tag.onerror = () => reject(new Error("supabase-js failed to load"));
+    document.head.appendChild(tag);
+});
+
+const uiText = {
+    en: {
+        fill: "Enter your email and password.",
+        checking: "Signing in...",
+        invalid: "Invalid email or password.",
+        mismatch: "Account type does not match your permissions.",
+        ok: "Signed in. Redirecting...",
+        server: "Could not reach the server. Try again.",
+        wait: s => `Too many attempts. Try again in ${s}s.`
+    },
+    ar: {
+        fill: "اكتب البريد الإلكتروني وكلمة المرور.",
+        checking: "جاري تسجيل الدخول...",
+        invalid: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+        mismatch: "نوع الحساب لا يطابق صلاحياتك.",
+        ok: "تم تسجيل الدخول. جاري التحويل...",
+        server: "تعذر الاتصال بالسيرفر. حاول مرة أخرى.",
+        wait: s => `محاولات كثيرة خاطئة. جرّب بعد ${s} ثانية.`
+    }
+};
+
+function showMessage(text) {
+    message.textContent = text;
+    message.classList.add("visible");
+}
+
+async function getProfile(sb, id) {
+    const { data } = await sb
+        .from("staff_profiles")
+        .select("role, is_active")
+        .eq("id", id)
+        .maybeSingle();
+
+    return data;
+}
+
+/* لو النظام لسه متعملش له إعداد أولي، أو فيه جلسة شغالة: حوّل للوحة التحكم */
+sbReady.then(async sb => {
+    const { data: info } = await sb.rpc("app_public_info");
+
+    if (info && info.needs_setup) {
+        window.location.href = APP_URL;
+        return;
+    }
+
+    const { data: { session } } = await sb.auth.getSession();
+
+    if (session) {
+        const profile = await getProfile(sb, session.user.id);
+
+        if (profile && profile.is_active) {
+            window.location.href = APP_URL;
+        }
+    }
+}).catch(() => {});
+
+
 /* LOGIN FORM */
 
-loginForm.addEventListener("submit", event => {
+let failedAttempts = 0;
+let lockedUntil = 0;
+
+loginForm.addEventListener("submit", async event => {
     event.preventDefault();
 
-    /*
-      This page is a frontend prototype.
-      No credentials are verified here.
-      Connect this form to a secure backend for real login.
-    */
+    const text = uiText[currentLanguage];
+    const email = document.getElementById("email").value.trim().toLowerCase();
+    const password = document.getElementById("password").value;
+    const button = loginForm.querySelector('[type="submit"]');
 
-    const roleName = selectedRole === "admin"
-        ? translations[currentLanguage].adminSelected
-        : translations[currentLanguage].receptionSelected;
+    const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
 
-    message.textContent = currentLanguage === "ar"
-        ? `تم اختيار حساب ${roleName}. يجب ربط النظام بخادم آمن للتحقق من بيانات الدخول.`
-        : `${roleName} selected. Connect a secure backend to verify your login credentials.`;
+    if (wait > 0) {
+        showMessage(text.wait(wait));
+        return;
+    }
 
-    message.classList.add("visible");
+    if (!email || !password) {
+        showMessage(text.fill);
+        return;
+    }
+
+    const fail = msg => {
+        if (++failedAttempts >= 5) {
+            failedAttempts = 0;
+            lockedUntil = Date.now() + 30000;
+        }
+
+        showMessage(msg);
+    };
+
+    if (button) button.disabled = true;
+    showMessage(text.checking);
+
+    try {
+        const sb = await sbReady;
+
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+
+        if (error) {
+            fail(text.invalid);
+            return;
+        }
+
+        const profile = await getProfile(sb, data.user.id);
+
+        if (!profile || !profile.is_active || profile.role !== selectedRole) {
+            await sb.auth.signOut();
+            fail(text.mismatch);
+            return;
+        }
+
+        failedAttempts = 0;
+        showMessage(text.ok);
+        window.location.href = APP_URL;
+    } catch (err) {
+        showMessage(text.server);
+    } finally {
+        if (button) button.disabled = false;
+    }
 });
 
 function hideMessage() {
