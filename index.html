@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ر<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#090b0a"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no">
@@ -255,6 +255,13 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 .fz-tot td{font-weight:800;border-top:1px solid var(--line)}
 .fz-pos{color:var(--green)}.fz-neg{color:var(--red)}.fz-exp{color:var(--orange)}
 @media(max-width:760px){.fz-grid2{grid-template-columns:1fr}.fz-quick{gap:8px}.fz-q{padding:11px}.fz-q b{font-size:16px;margin:6px 0}.fz-q span{font-size:10.5px;flex-direction:column;gap:0}.fz-seg button{padding:9px 14px}}
+.att-list{order:2}.att-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.att-ul{display:grid;gap:8px;margin-top:14px;max-height:62vh;overflow-y:auto}.att-li{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}.att-who{flex:1;min-width:0}.att-who b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.att-who small{color:var(--muted);font-size:11.5px}.att-li .days-left{white-space:nowrap;font-size:12px}.att-li .act{margin:0;width:30px;height:30px}.att-empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:13.5px}
+@media(max-width:800px){.att-list{order:0}.att-split{grid-template-columns:1fr}.att-scan{order:-1}.att-li .act{width:36px;height:36px}.att-ul{max-height:none}}
+.att-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}.att-stats .stat{padding:12px 14px}.att-stats .stat-value{font-size:22px;margin:8px 0 4px}.att-stats .stat-icon{width:28px;height:28px;font-size:14px}.att-main{border-color:#b6ff3b55;background:linear-gradient(145deg,#1a2315,#101310)}.att-main .stat-value{color:var(--green)}
+@media(max-width:600px){.att-stats{gap:8px}.att-stats .stat{padding:10px}.att-stats .stat-top{font-size:11px}.att-stats .stat-icon{display:none}.att-stats .stat-value{font-size:20px}.att-stats .stat-foot{font-size:10.5px}}
+.stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+body[data-role=reception] .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.stats,body[data-role=reception] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-role=reception] .stats .stat:nth-child(3){grid-column:auto}.stats .stat:last-child:nth-child(odd){grid-column:1/-1}body[data-role=reception] .stats .stat:last-child:nth-child(odd){grid-column:auto}}
 </style>
 </head>
 <body>
@@ -381,6 +388,7 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
       <article class="stat"><div class="stat-top"><span>الاشتراكات النشطة</span><span class="stat-icon">✓</span></div><div class="stat-value" id="statActive">0</div><div class="stat-foot">اشتراك ساري</div></article>
       <article class="stat"><div class="stat-top"><span>اشتراكات قربت تنتهي</span><span class="stat-icon" style="color:var(--orange);background:#ffbf5e12">◷</span></div><div class="stat-value" id="statExpiring">0</div><div class="stat-foot">خلال 7 أيام</div></article>
       <article class="stat perm-admin"><div class="stat-top"><span>إيرادات الشهر</span><span class="stat-icon">＄</span></div><div class="stat-value" style="font-size:25px"><span id="statRevenue">0</span> <small style="font-size:13.5px;color:var(--muted)">ج.م</small></div><div class="stat-foot" id="statRevFoot"></div></article>
+      <article class="stat"><div class="stat-top"><span>حضور النهارده</span><span class="stat-icon">✔</span></div><div class="stat-value" id="statAttend">0</div><div class="stat-foot" id="statAttendFoot"></div></article>
     </section>
     <div class="section-title"><div><h2>تحليل الأداء</h2><p>تابع الإيرادات ونسب الاشتراكات</p></div></div>
     <section class="middle-grid">
@@ -424,7 +432,7 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 /* Supabase connection (anon key is safe in the browser; access is controlled by RLS) */
 const SUPABASE_URL='https://qqvyqyxfrdbbpsoykrqy.supabase.co';
 const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxdnlxeXhmcmRiYnBzb3lrcnF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTI5MDcsImV4cCI6MjExMjA2ODkwN30.HyGAhSJMKYwTEh6dbchcFqKG0ZLjPJIINaLqjSbuZHY';
-const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:false}});
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}});
 const KEY='gympro_v1';
 const waDef=()=>({cc:'20',days:[7,3,1,0],auto:false,url:'',token:'',log:{},hist:[],tpl:{welcome:'أهلاً {name} 👋\nنورتنا في {gym}!\nكود عضويتك: {code}\nباقتك: {plan} وبتنتهي في {end}.',soon:'أهلاً {name} 👋\nاشتراكك في {gym} {when}.\nجدد دلوقتي عشان متنقطعش عن التمرين 💪',expired:'أهلاً {name}، اشتراكك في {gym} انتهى بتاريخ {end}.\nتقدر تجدد في أي وقت، وإحنا في انتظارك 💪'}});
 const defaults=()=>({members:[],plans:[{id:'p1',name:'شهري',days:30,price:300},{id:'p2',name:'3 شهور',days:90,price:800},{id:'p3',name:'سنوي',days:365,price:2500}],payments:[],expenses:[],attendance:[],trainers:[],settings:{gym:'GYM MANAGER'},wa:waDef(),seq:0});
@@ -585,6 +593,7 @@ function renderDashboard(){
   const seeRev=can('dashboard.revenue'),monthRev=seeRev?revenueByMonth(0):0,prevRev=seeRev?revenueByMonth(1):0;
   $('#statTotal').textContent=fmt(total);$('#statActive').textContent=fmt(active);$('#statExpiring').textContent=fmt(exp);if(seeRev)$('#statRevenue').textContent=fmt(monthRev);else{$('#statRevenue').textContent='0';$('#chart').innerHTML=''}
   $('#statTotalFoot').textContent=total?'مسجلين في النظام':'لا توجد بيانات بعد';
+  {const att=new Set(db.attendance.filter(a=>a.date===today()).map(a=>a.memberId)).size;$('#statAttend').textContent=fmt(att);$('#statAttendFoot').textContent=att?(active?'من '+fmt(active)+' عضو نشط':'سجّلوا حضورهم النهارده'):'لسه محدش سجل حضور'}
   if(seeRev)$('#statRevFoot').textContent=prevRev?(monthRev>=prevRev?'▲ ':'▼ ')+Math.abs(Math.round((monthRev-prevRev)/prevRev*100))+'% عن الشهر الماضي':'لا توجد بيانات للمقارنة';
   [['pActive','pActiveTxt',active],['pExp','pExpTxt',exp],['pEnd','pEndTxt',ended]].forEach(([b,t,n])=>{$('#'+b).style.width=pct(n)+'%';$('#'+t).textContent=pct(n)+'% · '+n+' عضو'});
   $('#planNote').innerHTML=exp?`<b>تنبيه مهم</b><br>فيه ${exp} اشتراك هينتهي خلال الأسبوع الجاي. تابع الأعضاء لتسهيل التجديد.`:'<b>تنبيه</b><br>مفيش اشتراكات قربت تنتهي حاليًا.';
@@ -595,7 +604,7 @@ function renderDashboard(){
 function renderChart(count){
   const chart=$('#chart');chart.innerHTML='';
   const cur=[],prev=[],names=[];
-  for(let i=count-1;i>=0;i--){cur.push(revenueByMonth(i));prev.push(revenueByMonth(i+6));const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);names.push(monthNames[d.getMonth()])}
+  for(let i=count-1;i>=0;i--){cur.push(revenueByMonth(i));prev.push(revenueByMonth(i+count));const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);names.push(monthNames[d.getMonth()])}
   const max=Math.max(1,...cur,...prev);
   cur.forEach((v,i)=>{const g=document.createElement('div');g.className='bar-group';g.innerHTML=`<div class="bar" style="height:${prev[i]/max*100}%" title="${fmt(prev[i])}"></div><div class="bar primary" style="height:${v/max*100}%" title="${fmt(v)}"></div><span class="bar-label">${names[i]}</span>`;chart.appendChild(g)});
 }
@@ -607,7 +616,7 @@ function memberForm(m){
   const trOpts=[['','بدون مدرب']].concat(db.trainers.map(t=>[t.id,t.name]));
   return fld('الاسم *','name','text',m.name,'required')+`<div class="two">${fld('رقم الموبايل','phone','tel',m.phone)}${fld('البريد الإلكتروني','email','email',m.email)}</div>`+
     (m.id?`<div class="two">${fld('تاريخ البداية','start','date',m.start,'required')}${fld('تاريخ الانتهاء','end','date',m.end,'required')}</div>`+sel('الباقة','planId',planOpts,m.planId):
-    sel('الباقة *','planId',planOpts,db.plans[0]&&db.plans[0].id)+`<div class="two">${fld('تاريخ البداية','start','date',today(),'required')}${fld('المبلغ المدفوع (ج.م)','paid','number',db.plans[0]?db.plans[0].price:0,'min="0"')}</div>`)+
+    sel('الباقة *','planId',planOpts,db.plans[0]&&db.plans[0].id)+`<div class="two">${fld('تاريخ البداية','start','date',today(),'required')}${fld('المبلغ المدفوع (ج.م)','paid','number',db.plans[0]?db.plans[0].price:0,'min="0"')}</div>`+sel('طريقة الدفع','method',[['كاش','كاش'],['فودافون كاش','فودافون كاش']],'كاش'))+
     sel('المدرب','trainerId',trOpts,m.trainerId||'')+fld('ملاحظات','notes','text',m.notes);
 }
 function addMemberModal(){
@@ -615,7 +624,7 @@ function addMemberModal(){
   if(!db.plans.length){notify('أضف باقة الأول من قسم الباقات');return}
   openModal('إضافة عضو جديد',memberForm(),f=>{
     const p=plan(f.planId);const m={id:uid(),code:nextMemberCode(),name:f.name.trim(),phone:f.phone,email:f.email,planId:f.planId,start:f.start,end:addDays(f.start,p.days),trainerId:f.trainerId,notes:f.notes,created:Date.now(),joined:f.start};
-    db.members.push(m);addPayment(m.id,f.paid,'اشتراك '+p.name,undefined,f.start);save();notify('تمت إضافة '+m.name);refresh();setTimeout(()=>cardModal(m.id),350)});
+    db.members.push(m);addPayment(m.id,f.paid,'اشتراك '+p.name,f.method,f.start);save();notify('تمت إضافة '+m.name);refresh();setTimeout(()=>cardModal(m.id),350)});
   const pf=$('#mForm');pf.planId.onchange=()=>{pf.paid.value=(plan(pf.planId.value)||{}).price||0};
 }
 function editMemberModal(id){
@@ -626,8 +635,8 @@ function editMemberModal(id){
 function renewModal(id){
   if(!need('member.renew'))return;
   const m=memberById(id);const planOpts=db.plans.map(p=>[p.id,`${p.name} — ${fmt(p.price)} ج.م`]);
-  openModal('تجديد اشتراك '+m.name,sel('الباقة','planId',planOpts,m.planId)+fld('المبلغ المدفوع (ج.م)','paid','number',(plan(m.planId)||{}).price||0,'min="0"')+`<p style="font-size:13px;color:var(--muted)">التجديد بيبدأ من ${fmtDate(m.end>=today()?m.end:today())}${m.end>=today()?' (نهاية الاشتراك الحالي)':' (النهارده لأن الاشتراك منتهي)'}.</p>`,f=>{
-    const p=plan(f.planId);const base=m.end>=today()?m.end:today();m.planId=p.id;if(m.end<today())m.start=today();m.end=addDays(base,p.days);addPayment(m.id,f.paid,'تجديد '+p.name);save();notify('تم التجديد حتى '+fmtDate(m.end));refresh()},'تجديد');
+  openModal('تجديد اشتراك '+m.name,sel('الباقة','planId',planOpts,m.planId)+fld('المبلغ المدفوع (ج.م)','paid','number',(plan(m.planId)||{}).price||0,'min="0"')+sel('طريقة الدفع','method',[['كاش','كاش'],['فودافون كاش','فودافون كاش']],'كاش')+`<p style="font-size:13px;color:var(--muted)">التجديد بيبدأ من ${fmtDate(m.end>=today()?m.end:today())}${m.end>=today()?' (نهاية الاشتراك الحالي)':' (النهارده لأن الاشتراك منتهي)'}.</p>`,f=>{
+    const p=plan(f.planId);const base=m.end>=today()?m.end:today();m.planId=p.id;if(m.end<today())m.start=today();m.end=addDays(base,p.days);addPayment(m.id,f.paid,'تجديد '+p.name,f.method);save();notify('تم التجديد حتى '+fmtDate(m.end));refresh()},'تجديد');
   const pf=$('#mForm');pf.planId.onchange=()=>{pf.paid.value=(plan(pf.planId.value)||{}).price||0};
 }
 function pageMembers(){
@@ -904,9 +913,11 @@ addEventListener('keydown',e=>{if(current!=='attendance'||modalOpen||e.ctrlKey||
 function pageAttendance(){
   const t=today(),all=db.attendance.filter(a=>a.date===t);const list=[...all].sort((a,b)=>b.ts-a.ts).filter(a=>match({n:(memberById(a.memberId)||{}).name}));
   const r=lastScan&&Date.now()-lastScan.t<15000?lastScan:null;
-  $('#page-attendance').innerHTML=`<div class="section-title"><div><h2>الحضور والانصراف</h2><p>حضور اليوم: ${all.length} عضو</p></div></div>
-  <section class="panel"><form class="scan" id="scanForm"><input class="inp" id="scanInput" placeholder="امسح الباركود بقارئ USB أو اكتب رقم العضوية / الاسم ثم Enter" autocomplete="off"><button class="primary-btn" type="submit">تسجيل حضور</button></form>${r?scanBox(r):''}</section>
-  <section class="panel table-panel"><div class="table-wrap"><table><thead><tr><th>العضو</th><th>رقم العضوية</th><th>الوقت</th><th>حالة الاشتراك</th><th>المتبقي</th><th></th></tr></thead><tbody>${list.length?list.map(a=>{const m=memberById(a.memberId)||{name:'(محذوف)',code:'-'};return `<tr><td>${esc(m.name)}</td><td>${esc(m.code)}</td><td>${new Date(a.ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}</td><td>${m.end?`<span class="badge ${status(m)}">${label[status(m)]}</span>`:'-'}</td><td>${m.end?`<b>${daysTxt(diffDays(t,m.end))}</b>`:'-'}</td><td><button class="act del" data-id="${a.id}">✕</button></td></tr>`}).join(''):'<tr class="empty-row"><td colspan="6">لسه محدش سجل حضور النهارده</td></tr>'}</tbody></table></div></section>`;
+  $('#page-attendance').innerHTML=`<section class="att-stats"><article class="stat att-main"><div class="stat-top"><span>حضور النهارده</span><span class="stat-icon">✔</span></div><div class="stat-value">${fmt(all.length)}</div><div class="stat-foot">${all.length?'عضو سجّل حضوره':'لسه محدش سجل حضور'}</div></article><article class="stat"><div class="stat-top"><span>نسبة الحضور</span><span class="stat-icon">%</span></div><div class="stat-value">${(()=>{const a=db.members.filter(m=>status(m)==='ok').length;return a?Math.min(100,Math.round(all.length/a*100)):0})()}%</div><div class="stat-foot">من الأعضاء النشطين</div></article><article class="stat"><div class="stat-top"><span>آخر تسجيل</span><span class="stat-icon">◷</span></div><div class="stat-value">${all.length?new Date(Math.max(...all.map(a=>+a.ts||0))).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'—'}</div><div class="stat-foot">وقت آخر حضور النهارده</div></article></section>
+  <div class="att-split">
+  <section class="panel att-list"><div class="panel-head"><div><h3>سجل حضور النهارده</h3><p>${list.length} عضو</p></div></div><div class="att-ul">${list.length?list.map(a=>{const m=memberById(a.memberId)||{name:'(محذوف)',code:'-'},d=m.end?diffDays(t,m.end):NaN,cls=isNaN(d)?'':d<0?'expired':d<=7?'soon':'good';return `<div class="att-li"><div class="member-avatar">${esc((m.name||'?').charAt(0))}</div><div class="att-who"><b>${esc(m.name)}</b><small>${esc(m.code)} · ${new Date(a.ts).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}</small></div><span class="days-left ${cls}">${m.end?daysTxt(d):'-'}</span><button class="act del" data-id="${a.id}" aria-label="حذف">✕</button></div>`}).join(''):'<div class="att-empty">لسه محدش سجل حضور النهارده</div>'}</div></section>
+  <section class="panel att-scan"><form class="scan" id="scanForm"><input class="inp" id="scanInput" placeholder="امسح الباركود بقارئ USB أو اكتب رقم العضوية / الاسم ثم Enter" autocomplete="off"><button class="primary-btn" type="submit">تسجيل حضور</button></form>${r?scanBox(r):''}</section>
+  </div>`;
   const inp=$('#scanInput');if(matchMedia('(pointer:fine)').matches)inp.focus();
   $('#scanForm').onsubmit=e=>{e.preventDefault();checkIn(inp.value);refresh()};
   $('#page-attendance').onclick=e=>{const b=e.target.closest('.act');if(b&&need('attendance.delete')){db.attendance=db.attendance.filter(a=>a.id!==b.dataset.id);save();refresh()}};
