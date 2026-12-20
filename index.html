@@ -262,6 +262,9 @@ body.auth-out{overflow:hidden;height:100vh;height:100dvh}
 .stats{grid-template-columns:repeat(5,minmax(0,1fr))}
 body[data-role=reception] .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1100px){.stats,body[data-role=reception] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-role=reception] .stats .stat:nth-child(3){grid-column:auto}.stats .stat:last-child:nth-child(odd){grid-column:1/-1}body[data-role=reception] .stats .stat:last-child:nth-child(odd){grid-column:auto}}
+body[data-role=reception]:not([data-sect=ladies]) [data-page=ladies]{display:none!important}
+body[data-sect=ladies] [data-page=members]{display:none!important}
+#page-ladies{overflow-x:clip}
 </style>
 </head>
 <body>
@@ -305,6 +308,11 @@ body[data-role=reception] .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
         <button type="button" class="lg-role" data-role="reception" aria-pressed="false">
           <span class="lg-role-icon">♙</span>
           <span class="lg-role-info"><strong data-i18n="reception"></strong><small data-i18n="receptionDesc"></small></span>
+          <span class="lg-check">✓</span>
+        </button>
+        <button type="button" class="lg-role" data-role="ladies" aria-pressed="false">
+          <span class="lg-role-icon">♀</span>
+          <span class="lg-role-info"><strong data-i18n="ladies"></strong><small data-i18n="ladiesDesc"></small></span>
           <span class="lg-check">✓</span>
         </button>
       </div>
@@ -364,6 +372,7 @@ body[data-role=reception] .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
   <div><div class="nav-label">القائمة الرئيسية</div><nav class="nav" id="nav">
     <button class="active" data-page="dashboard"><span class="ico">▦</span>لوحة التحكم</button>
     <button data-page="members"><span class="ico">♙</span>إدارة الأعضاء</button>
+    <button data-page="ladies"><span class="ico">♀</span>قسم الحريمي</button>
     <button data-page="plans"><span class="ico">▣</span>الاشتراكات والباقات</button>
     <button data-page="payments"><span class="ico">＄</span>المدفوعات</button>
     <button data-page="finance"><span class="ico">▥</span>المالية والمصروفات</button>
@@ -410,6 +419,7 @@ body[data-role=reception] .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
   </div>
 
   <div class="page" id="page-members"></div>
+  <div class="page" id="page-ladies"></div>
   <div class="page" id="page-plans"></div>
   <div class="page" id="page-payments"></div>
   <div class="page" id="page-finance"></div>
@@ -445,8 +455,8 @@ const SB_ORDER=['plans','trainers','members','payments','expenses','attendance']
 const SB_MAP={
  plans:{to:p=>({id:p.id,name:p.name,days:+p.days,price:+p.price||0}),from:r=>({id:r.id,name:r.name,days:r.days,price:+r.price})},
  trainers:{to:t=>({id:t.id,name:t.name,phone:t.phone||'',spec:t.spec||'',salary:+t.salary||0}),from:r=>({id:r.id,name:r.name,phone:r.phone,spec:r.spec,salary:+r.salary})},
- members:{to:m=>({id:m.id,code:m.code,name:m.name,phone:m.phone||'',email:m.email||'',plan_id:m.planId||null,trainer_id:m.trainerId||null,start_date:m.start,end_date:m.end,joined:m.joined||null,notes:m.notes||'',created_at:m.created?new Date(m.created).toISOString():undefined}),
-  from:r=>({id:r.id,code:r.code,name:r.name,phone:r.phone,email:r.email,planId:r.plan_id||'',trainerId:r.trainer_id||'',start:r.start_date,end:r.end_date,joined:r.joined||r.start_date,notes:r.notes,created:Date.parse(r.created_at)})},
+ members:{to:m=>({id:m.id,code:m.code,name:m.name,phone:m.phone||'',email:m.email||'',plan_id:m.planId||null,trainer_id:m.trainerId||null,start_date:m.start,end_date:m.end,joined:m.joined||null,notes:m.notes||'',gender:m.gender==='f'?'f':'m',created_at:m.created?new Date(m.created).toISOString():undefined}),
+  from:r=>({id:r.id,code:r.code,name:r.name,phone:r.phone,email:r.email,planId:r.plan_id||'',trainerId:r.trainer_id||'',start:r.start_date,end:r.end_date,joined:r.joined||r.start_date,notes:r.notes,gender:r.gender==='f'?'f':'m',created:Date.parse(r.created_at)})},
  payments:{to:p=>({id:p.id,member_id:p.memberId,amount:+p.amount,pay_date:p.date,method:p.method||'',note:p.note||''}),from:r=>({id:r.id,memberId:r.member_id,amount:+r.amount,date:r.pay_date,method:r.method,note:r.note})},
  expenses:{to:e=>({id:e.id,title:e.title,amount:+e.amount,exp_date:e.date,category:e.category||'',method:e.method||'',note:e.note||'',created_ms:e.created||null}),from:r=>({id:r.id,title:r.title,amount:+r.amount,date:r.exp_date,category:r.category,method:r.method,note:r.note,created:r.created_ms})},
  attendance:{to:a=>({id:a.id,member_id:a.memberId,att_date:a.date,ts:a.ts||null}),from:r=>({id:r.id,memberId:r.member_id,date:r.att_date,ts:r.ts})}
@@ -565,7 +575,11 @@ const fmtDate=s=>s?new Date(s+'T00:00:00').toLocaleDateString('ar-EG',{year:'num
 let Q='';
 function notify(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(notify.t);notify.t=setTimeout(()=>t.classList.remove('show'),2600)}
 const match=(obj)=>!Q||Object.values(obj).join(' ').toLowerCase().includes(Q);
-function nextMemberCode(){let mx=db.seq||0;db.members.forEach(m=>{const n=parseInt(String(m.code).replace(/\D/g,''),10);if(n>mx)mx=n});db.seq=mx+1;return 'M-'+String(db.seq).padStart(4,'0')}
+function nextMemberCode(g){
+  const num=m=>parseInt(String(m.code).replace(/\D/g,''),10)||0;
+  if(g==='f'){let mx=0;db.members.forEach(m=>{if(/^F-/.test(m.code)&&num(m)>mx)mx=num(m)});return 'F-'+String(mx+1).padStart(4,'0')}
+  let mx=db.seq||0;db.members.forEach(m=>{if(/^F-/.test(m.code))return;const n=num(m);if(n>mx)mx=n});db.seq=mx+1;return 'M-'+String(db.seq).padStart(4,'0')
+}
 function addPayment(memberId,amount,note,method,date){if(+amount>0)db.payments.push({id:uid(),memberId,amount:+amount,date:date||today(),method:method||'كاش',note:note||''})}
 const monthKey=s=>s.slice(0,7);
 function revenueByMonth(offset){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-offset);const k=ymd(d).slice(0,7);return db.payments.filter(p=>monthKey(p.date)===k).reduce((a,p)=>a+p.amount,0)}
@@ -621,9 +635,10 @@ function memberForm(m){
 }
 function addMemberModal(){
   if(!need('member.add'))return;
+  const g=(current==='ladies'||(AUTH&&AUTH.role==='ladies'))?'f':'m';
   if(!db.plans.length){notify('أضف باقة الأول من قسم الباقات');return}
-  openModal('إضافة عضو جديد',memberForm(),f=>{
-    const p=plan(f.planId);const m={id:uid(),code:nextMemberCode(),name:f.name.trim(),phone:f.phone,email:f.email,planId:f.planId,start:f.start,end:addDays(f.start,p.days),trainerId:f.trainerId,notes:f.notes,created:Date.now(),joined:f.start};
+  openModal(g==='f'?'إضافة عضوة جديدة (قسم الحريمي)':'إضافة عضو جديد',memberForm(),f=>{
+    const p=plan(f.planId);const m={id:uid(),code:nextMemberCode(g),gender:g,name:f.name.trim(),phone:f.phone,email:f.email,planId:f.planId,start:f.start,end:addDays(f.start,p.days),trainerId:f.trainerId,notes:f.notes,created:Date.now(),joined:f.start};
     db.members.push(m);addPayment(m.id,f.paid,'اشتراك '+p.name,f.method,f.start);save();notify('تمت إضافة '+m.name);refresh();setTimeout(()=>cardModal(m.id),350)});
   const pf=$('#mForm');pf.planId.onchange=()=>{pf.paid.value=(plan(pf.planId.value)||{}).price||0};
 }
@@ -639,8 +654,10 @@ function renewModal(id){
     const p=plan(f.planId);const base=m.end>=today()?m.end:today();m.planId=p.id;if(m.end<today())m.start=today();m.end=addDays(base,p.days);addPayment(m.id,f.paid,'تجديد '+p.name,f.method);save();notify('تم التجديد حتى '+fmtDate(m.end));refresh()},'تجديد');
   const pf=$('#mForm');pf.planId.onchange=()=>{pf.paid.value=(plan(pf.planId.value)||{}).price||0};
 }
-function pageMembers(){
-  const all=db.members;
+function pageMembers(scope){
+  const SC=scope==='f'?'f':'m',HOST=$('#page-'+(SC==='f'?'ladies':'members')),OTHER=$('#page-'+(SC==='f'?'members':'ladies'));
+  if(OTHER)OTHER.innerHTML='';
+  const all=db.members.filter(m=>(m.gender==='f')===(SC==='f'));
   const counts={all:all.length,ok:all.filter(m=>status(m)==='ok').length,warn:all.filter(m=>status(m)==='warn').length,bad:all.filter(m=>status(m)==='bad').length};
   const localQ=($('#memberSearch')?.value||'').trim().toLowerCase();
   const planFilter=$('#memberPlanFilter')?.value||'all';
@@ -652,9 +669,9 @@ function pageMembers(){
   rows.sort((a,b)=>sortBy==='name'?a.name.localeCompare(b.name,'ar'):sortBy==='expiry'?String(a.end||'').localeCompare(String(b.end||'')):sortBy==='oldest'?(a.created||0)-(b.created||0):(b.created||0)-(a.created||0));
   const csvRows=[['الكود','الاسم','الموبايل','البريد الإلكتروني','الباقة','المدرب','تاريخ البداية','تاريخ الانتهاء','الحالة']].concat(rows.map(m=>[m.code,m.name,m.phone,m.email,(plan(m.planId)||{}).name,(trainer(m.trainerId)||{}).name,m.start,m.end,label[status(m)]]));
   const csvText='\ufeff'+csvRows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\n');
-  $('#page-members').innerHTML=`
+  HOST.innerHTML=`
   <section class="member-hero">
-    <div><span class="member-kicker">MEMBERS MANAGEMENT</span><h2>إدارة الأعضاء</h2><p>كل بيانات أعضائك واشتراكاتهم في مكان واحد.</p></div>
+    <div><span class="member-kicker">${SC==='f'?'LADIES SECTION':'MEMBERS MANAGEMENT'}</span><h2>${SC==='f'?'قسم الحريمي':'إدارة الأعضاء'}</h2><p>${SC==='f'?'بيانات العضوات واشتراكاتهن — ظاهرة للكابتن والمدير فقط.':'كل بيانات أعضائك واشتراكاتهم في مكان واحد.'}</p></div>
     <button class="primary-btn member-add-main" id="mAdd">＋ إضافة عضو جديد</button>
   </section>
   <section class="member-stats">
@@ -689,13 +706,13 @@ function pageMembers(){
   $('#mAddEmpty')?.addEventListener('click',addMemberModal);
   $('#mPrint').onclick=()=>printCards(rows);
   $('#mCloud').onclick=()=>uploadAllCards(rows);
-  if($('#mExport'))$('#mExport').onclick=()=>download('gym-members-'+today()+'.csv',csvText,'text/csv;charset=utf-8');
-  $('#mFilterSel').onchange=e=>{mFilter=e.target.value;pageMembers()};
-  $('#memberSearch').oninput=()=>{const pos=$('#memberSearch').selectionStart;pageMembers();const input=$('#memberSearch');input.focus();input.setSelectionRange(pos,pos)};
-  $('#memberPlanFilter').onchange=pageMembers;
-  $('#memberSort').onchange=pageMembers;
-  $('#page-members').querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{mFilter=b.dataset.mf;pageMembers()});
-  $('#page-members').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id;
+  if($('#mExport'))$('#mExport').onclick=()=>download((SC==='f'?'gym-ladies-':'gym-members-')+today()+'.csv',csvText,'text/csv;charset=utf-8');
+  $('#mFilterSel').onchange=e=>{mFilter=e.target.value;pageMembers(SC)};
+  $('#memberSearch').oninput=()=>{const pos=$('#memberSearch').selectionStart;pageMembers(SC);const input=$('#memberSearch');input.focus();input.setSelectionRange(pos,pos)};
+  $('#memberPlanFilter').onchange=()=>pageMembers(SC);
+  $('#memberSort').onchange=()=>pageMembers(SC);
+  HOST.querySelectorAll('[data-mf]').forEach(b=>b.onclick=()=>{mFilter=b.dataset.mf;pageMembers(SC)});
+  HOST.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id;
     if(b.dataset.a==='wa')waModal(id);else if(b.dataset.a==='card')cardModal(id);else if(b.dataset.a==='renew')renewModal(id);else if(b.dataset.a==='edit')editMemberModal(id);
     else if(need('member.delete')&&confirm('حذف العضو وكل سجلات حضوره ومدفوعاته؟')){db.members=db.members.filter(m=>m.id!==id);db.attendance=db.attendance.filter(a=>a.memberId!==id);db.payments=db.payments.filter(p=>p.memberId!==id);save();notify('تم حذف العضو');refresh()}};
 }
@@ -1080,7 +1097,7 @@ function pageSettings(){
   $('#bkReset').onclick=()=>{if(confirm('هيتم مسح كل البيانات نهائيًا (حسابات الدخول هتفضل زي ما هي). متأكد؟')){const ac=db.settings.accounts;db=defaults();if(ac)db.settings.accounts=ac;save();applyBrand();refresh();notify('تم المسح')}};
 }
 $('#importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.members))throw 0;const ac=db.settings.accounts;db=Object.assign(defaults(),d);db.settings=db.settings||{};if(ac)db.settings.accounts=ac;save();applyBrand();refresh();notify('تم الاستيراد')}catch(x){notify('الملف غير صالح')}};r.readAsText(f);e.target.value=''};
-function applyBrand(){const o=db.settings.owner,rc=AUTH&&AUTH.role==='reception';$('#pfName').textContent=rc?'الاستقبال':(o||'مدير النظام');$('#pfAv').textContent=rc?'ا':(o||db.settings.gym||'A').trim().charAt(0).toUpperCase();$('#brandName').textContent=db.settings.gym;document.title=db.settings.gym+' | لوحة التحكم'}
+function applyBrand(){const o=db.settings.owner,lc=AUTH&&AUTH.role==='ladies',rc=AUTH&&AUTH.role==='reception';$('#pfName').textContent=lc?'كابتن الحريمي':rc?'الاستقبال':(o||'مدير النظام');$('#pfAv').textContent=lc?'ك':rc?'ا':(o||db.settings.gym||'A').trim().charAt(0).toUpperCase();$('#brandName').textContent=db.settings.gym;document.title=db.settings.gym+' | لوحة التحكم'}
 
 const W=()=>{db.wa=db.wa||waDef();return db.wa};
 const waPhone=p=>{let n=String(p||'').replace(/\D/g,'');if(!n)return'';if(n.startsWith('00'))n=n.slice(2);else if(n.startsWith('0'))n=W().cc+n.slice(1);return n.length<8?'':n};
@@ -1156,8 +1173,8 @@ function receipt(id){const p=db.payments.find(x=>x.id===id);if(!p)return;const m
   printHTML(`<div class="rcpt"><h2>${esc(s.gym)}</h2><p>${esc([s.phone,s.addr].filter(Boolean).join(' · '))}</p><h3>إيصال استلام نقدية</h3>${r('رقم الإيصال',esc(String(p.id).slice(-6).toUpperCase()))}${r('التاريخ',fmtDate(p.date))}${r('العضو',esc(m.name)+' — '+esc(m.code))}${r('البيان',esc(p.note||'دفعة'))}${r('طريقة الدفع',esc(p.method))}<div class="rc-r rc-t"><span>المبلغ</span><span>${fmt(p.amount)} ج.م</span></div><div class="rc-sign">توقيع المستلم</div><p style="margin-top:14px">شكرًا لثقتكم 💪</p></div>`)}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
-const titles={dashboard:'أهلاً بيك في لوحة التحكم 👋',members:'إدارة الأعضاء',plans:'الاشتراكات والباقات',payments:'المدفوعات والحسابات',finance:'المالية والمصروفات',attendance:'الحضور والانصراف',trainers:'المدربين',reports:'التقارير',settings:'الإعدادات',whatsapp:'واتساب والتنبيهات'};
-const renderers={dashboard:renderDashboard,members:pageMembers,plans:pagePlans,payments:pagePayments,finance:pageFinance,attendance:pageAttendance,trainers:pageTrainers,reports:pageReports,settings:pageSettings,whatsapp:pageWhatsapp};
+const titles={ladies:'قسم الحريمي',dashboard:'أهلاً بيك في لوحة التحكم 👋',members:'إدارة الأعضاء',plans:'الاشتراكات والباقات',payments:'المدفوعات والحسابات',finance:'المالية والمصروفات',attendance:'الحضور والانصراف',trainers:'المدربين',reports:'التقارير',settings:'الإعدادات',whatsapp:'واتساب والتنبيهات'};
+const renderers={dashboard:renderDashboard,members:()=>pageMembers('m'),ladies:()=>pageMembers('f'),plans:pagePlans,payments:pagePayments,finance:pageFinance,attendance:pageAttendance,trainers:pageTrainers,reports:pageReports,settings:pageSettings,whatsapp:pageWhatsapp};
 let current='dashboard';
 function show(p){if(!canSee(p))p='dashboard';current=p;document.body.dataset.page=p;document.querySelectorAll('.tab[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#tab-more').classList.toggle('active',['plans','finance','trainers','reports','settings','whatsapp'].includes(p));$('#fab').classList.toggle('show',!!fabs[p]&&!(p==='plans'&&!can('plan.manage')));window.scrollTo(0,0);document.querySelectorAll('.nav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('show',x.id==='page-'+p));$('#pageTitle').textContent=titles[p];$('#sidebar').classList.remove('open');renderers[p]()}
 function refresh(){renderers[current]()}
@@ -1170,7 +1187,7 @@ $('#notifBtn').addEventListener('click',notifModal);
 $('#helpBtn').addEventListener('click',helpModal);
 $('#logout').addEventListener('click',()=>signOut());
 $('#today').textContent='◷ '+new Date().toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'});
-const fabs={members:()=>addMemberModal(),plans:()=>planModal(),payments:()=>payModal(),trainers:()=>trainerModal()};
+const fabs={members:()=>addMemberModal(),ladies:()=>addMemberModal(),plans:()=>planModal(),payments:()=>payModal(),trainers:()=>trainerModal()};
 function go(p){
   if(p===current){refresh();return}
   Q='';$('#searchInput').value='';
@@ -1181,8 +1198,8 @@ function go(p){
 history.replaceState({p:'dashboard'},'');
 addEventListener('popstate',e=>{if(modalOpen){closeModal(true);return}const p=(e.state&&e.state.p)||'dashboard';if(p!==current){Q='';$('#searchInput').value=''}show(p)});
 function moreSheet(){
-  const t=[['plans','الاشتراكات والباقات'],['finance','المالية والمصروفات'],['trainers','المدربين'],['reports','التقارير'],['whatsapp','واتساب والتنبيهات'],['settings','الإعدادات']].filter(x=>canSee(x[0]));
-  $('#modal').innerHTML='<h3>'+esc(db.settings.gym)+'</h3><div class="tiles">'+t.map(x=>`<button class="tile" data-go="${x[0]}"><svg class="i"><use href="#i-${x[0]}"/></svg>${x[1]}</button>`).join('')+'<button class="tile" id="tOut" style="color:var(--red)"><svg class="i"><use href="#i-logout"/></svg>تسجيل الخروج</button></div>';
+  const t=[['ladies','قسم الحريمي'],['plans','الاشتراكات والباقات'],['finance','المالية والمصروفات'],['trainers','المدربين'],['reports','التقارير'],['whatsapp','واتساب والتنبيهات'],['settings','الإعدادات']].filter(x=>canSee(x[0]));
+  $('#modal').innerHTML='<h3>'+esc(db.settings.gym)+'</h3><div class="tiles">'+t.map(x=>`<button class="tile" data-go="${x[0]}"><svg class="i"><use href="#i-${x[0]==='ladies'?'members':x[0]}"/></svg>${x[1]}</button>`).join('')+'<button class="tile" id="tOut" style="color:var(--red)"><svg class="i"><use href="#i-logout"/></svg>تسجيل الخروج</button></div>';
   $('#modalBg').classList.add('show');pushModal();
   $('#modal').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{closeModal();setTimeout(()=>go(b.dataset.go),80)});
   $('#tOut').onclick=()=>{closeModal();setTimeout(()=>$('#logout').click(),80)};
@@ -1208,6 +1225,10 @@ const PERMS={
       'attendance.add','attendance.delete',
       'wa.send'
     ]
+  },
+  ladies:{
+    pages:['dashboard','ladies','plans','payments','attendance'],
+    can:['member.add','member.edit','member.renew','payment.add','payment.receipt','attendance.add','attendance.delete']
   }
 };
 let AUTH=null;
@@ -1218,6 +1239,7 @@ const LG={
 ar:{eyebrow:'لياقتك. وبزنسك.',headline:'تمرّن بقوة.<br><span>أدِر بذكاء.</span>',description:'منصة واحدة قوية لإدارة جيمك ومتابعة الاشتراكات وبناء مجتمع أقوى.',smart:'ذكي',gymManagement:'إدارة الجيم',powerful:'قوي',businessInsights:'تحليلات الأعمال',brandFooter:'صُمّم للأداء',systemStatus:'دخول آمن',portal:'نظام إدارة الجيم',welcome:'أهلاً بعودتك<span>.</span>',subtitle:'اختر نوع حسابك للمتابعة.',accountType:'اختر نوع الحساب',admin:'مدير النظام',adminDesc:'صلاحيات كاملة على النظام',reception:'الاستقبال',receptionDesc:'الأعضاء والاشتراكات',emailLabel:'البريد الإلكتروني',passwordLabel:'كلمة المرور',forgotPassword:'نسيت كلمة المرور؟',remember:'تذكرني',private:'خاص وآمن',loginButton:'الدخول إلى لوحة التحكم',authorized:'للمصرّح لهم فقط',securityTitle:'مساحة عملك محمية.',securityDescription:'لا تشارك بيانات الدخول مع أي شخص.',version:'الإصدار 1.0',emailPh:'أدخل بريدك الإلكتروني',passPh:'أدخل كلمة المرور',bad:'البريد الإلكتروني أو كلمة المرور غير صحيحة',ok:'تم تسجيل الدخول بنجاح…',forgot:'تواصل مع مدير النظام لإعادة تعيين كلمة المرور.',titleSuffix:'تسجيل الدخول',langBtn:'English'},
 en:{eyebrow:'YOUR FITNESS. YOUR BUSINESS.',headline:'TRAIN HARD.<br><span>MANAGE SMART.</span>',description:'One powerful platform to manage your gym, track memberships, and build a stronger community.',smart:'SMART',gymManagement:'Gym Management',powerful:'POWERFUL',businessInsights:'Business Insights',brandFooter:'BUILT FOR PERFORMANCE',systemStatus:'SECURE LOGIN',portal:'GYM MANAGEMENT SYSTEM',welcome:'Welcome back<span>.</span>',subtitle:'Select your account type to continue.',accountType:'SELECT ACCOUNT TYPE',admin:'Administrator',adminDesc:'Full system access',reception:'Reception',receptionDesc:'Members and subscriptions',emailLabel:'EMAIL ADDRESS',passwordLabel:'PASSWORD',forgotPassword:'Forgot password?',remember:'Remember me',private:'Private & Secure',loginButton:'Sign In to Dashboard',authorized:'AUTHORIZED PERSONNEL ONLY',securityTitle:'Your workspace is protected.',securityDescription:'Never share your login credentials.',version:'VERSION 1.0',emailPh:'Enter your email',passPh:'Enter your password',bad:'Incorrect email or password',ok:'Signed in successfully…',forgot:'Contact the system administrator to reset your password.',titleSuffix:'Login',langBtn:'العربية'}
 };
+Object.assign(LG.ar,{ladies:'حريمي',ladiesDesc:'قسم الحريمي فقط'});Object.assign(LG.en,{ladies:'Ladies',ladiesDesc:'Ladies section only'});
 let lgLang=(()=>{try{return localStorage.getItem('gp_lang')==='en'?'en':'ar'}catch(e){return 'ar'}})();
 function lgApply(){
   const L=$('#loginScreen'),d=LG[lgLang];
@@ -1310,17 +1332,19 @@ $('#lgForm').addEventListener('submit',async e=>{
 });
 function enterApp(acc){
   AUTH=acc;
-  document.body.dataset.role=acc.role;
+  document.body.dataset.role=acc.role==='ladies'?'reception':acc.role;
+  document.body.dataset.sect=acc.role==='ladies'?'ladies':'';
+  const tm=$('#tab-members');if(tm){tm.dataset.page=acc.role==='ladies'?'ladies':'members';const sp=tm.querySelector('span');if(sp)sp.textContent=acc.role==='ladies'?'الحريمي':'الأعضاء'}
   document.body.classList.remove('auth-out');
   try{sessionStorage.setItem('gp_ok','1')}catch(e){}
-  $('#pfRole').textContent=acc.role==='admin'?'Administrator':'Reception';
+  $('#pfRole').textContent=acc.role==='admin'?'Administrator':acc.role==='ladies'?'Ladies Captain':'Reception';
   $('#lgPass').value='';
   applyBrand();show('dashboard');authInit();liveStart();
 }
 function showLogin(){
   AUTH=null;
   document.body.classList.add('auth-out');
-  delete document.body.dataset.role;
+  delete document.body.dataset.role;delete document.body.dataset.sect;
   lgSignup=false;$('#lgForm').reset();lgSetRole('admin');lgMsg('');lgApply();
   lgCheckFree().catch(()=>{});
   setTimeout(()=>$('#lgEmail').focus(),50);
