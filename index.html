@@ -635,7 +635,15 @@ function ladiesGate(){
   setTimeout(()=>{const i=$('#lgPw');if(i)i.focus()},50);
 }
 function ladiesPinModal(){
-  openModal('تغيير باسورد قسم الحريمي',fld('الباسورد الجديد (4 حروف على الأقل)','np','password','','required minlength="4" autocomplete="new-password"'),f=>{S().lpin=hsh(f.np);save();notify('تم تغيير باسورد القسم')});
+  const has=!!S().lpin;
+  openModal(has?'تغيير باسورد قسم الحريمي':'تعيين باسورد قسم الحريمي',
+    (has?fld('الباسورد القديم','cur','password','','required autocomplete="off"'):'')+fld('الباسورد الجديد (4 حروف على الأقل)','np','password','','required minlength="4" autocomplete="new-password"')+fld('تأكيد الباسورد الجديد','np2','password','','required autocomplete="new-password"'),
+    f=>{
+      if(has&&hsh(f.cur)!==S().lpin){notify('الباسورد القديم غلط');return false}
+      if(f.np.length<4){notify('الباسورد 4 حروف على الأقل');return false}
+      if(f.np!==f.np2){notify('الباسوردين مش متطابقين');return false}
+      S().lpin=hsh(f.np);save();notify('تم تغيير باسورد القسم');refresh()
+    },'حفظ');
 }
 function memberForm(m){
   m=m||{};
@@ -1102,12 +1110,13 @@ function pageSettings(){
   <form id="accForm" style="margin-top:12px" autocomplete="off"><h4 style="margin:6px 0">المدير</h4>${fld('الإيميل','aEmail','email',accOf('admin').email,'dir="ltr" autocomplete="off"')}${fld('باسورد جديد (سيبه فاضي لو مش عايز تغيّره)','aPass','password','','dir="ltr" autocomplete="new-password"')}
   <h4 style="margin:14px 0 6px">الاستقبال</h4>${fld('الإيميل','rEmail','email',accOf('reception').email,'dir="ltr" autocomplete="off"')}${fld('باسورد جديد (سيبه فاضي لو مش عايز تغيّره)','rPass','password','','dir="ltr" autocomplete="new-password"')}
   <div style="height:8px"></div>${fld('باسورد المدير الحالي (للتأكيد) *','cur','password','','required dir="ltr" autocomplete="current-password"')}<p id="accMsg" style="min-height:20px;margin:8px 0;font-size:13px"></p><button class="primary-btn" type="submit">حفظ الحسابات</button><small style="display:block;margin-top:10px;color:var(--muted)">الباسورد 8 حروف/أرقام على الأقل. احتفظ بيه في مكان آمن — مفيش طريقة لاسترجاعه، وتغيير باسورد الاستقبال بيسجّل خروجه تلقائيًا.</small></form></section>
-  <section class="panel table-panel" style="max-width:520px"><div class="panel-head"><div><h3>الأمان</h3><p>${db.settings.pin?'رمز الدخول مفعّل':'النظام غير محمي برمز دخول'}</p></div></div><div class="row" style="margin-top:16px"><button class="ghost-btn" id="pinBtn">${db.settings.pin?'تغيير / إزالة الرمز':'تفعيل رمز الدخول'}</button>${db.settings.pin?'<button class="ghost-btn" id="lockBtn">قفل الآن</button>':''}</div></section>`;
+  <section class="panel table-panel" style="max-width:520px"><div class="panel-head"><div><h3>الأمان</h3><p>${db.settings.pin?'رمز الدخول مفعّل':'النظام غير محمي برمز دخول'}</p></div></div><div class="row" style="margin-top:16px"><button class="ghost-btn" id="pinBtn">${db.settings.pin?'تغيير / إزالة الرمز':'تفعيل رمز الدخول'}</button>${db.settings.pin?'<button class="ghost-btn" id="lockBtn">قفل الآن</button>':''}</div></section>
+  <section class="panel table-panel" style="max-width:520px"><div class="panel-head"><div><h3>باسورد قسم الحريمي</h3><p>${db.settings.lpin?'القسم محمي بباسورد':'لسه مفيش باسورد — هيتطلب منك تعمله أول ما تدخل القسم'}</p></div></div><div class="row" style="margin-top:16px"><button class="ghost-btn" id="lPinSet">${db.settings.lpin?'تغيير باسورد الحريمي':'تعيين باسورد الحريمي'}</button></div></section>`;
   $('#setForm').onsubmit=e=>{e.preventDefault();db.settings.gym=e.target.gym.value.trim()||'GYM MANAGER';db.settings.owner=e.target.owner.value.trim();db.settings.phone=e.target.phone.value.trim();db.settings.addr=e.target.addr.value.trim();save();applyBrand();notify('تم الحفظ')};
   {const sec=$('#accForm').closest('section');sec.innerHTML=`<div class="panel-head"><div><h3>حساب الدخول</h3><p>الحسابات بتتدار من Supabase (Authentication) — هنا تقدر تغيّر باسوردك</p></div></div><form id="pwForm" style="margin-top:12px">${fld('باسورد جديد (8 على الأقل)','np','password','','required minlength="8" dir="ltr" autocomplete="new-password"')}<button class="primary-btn" type="submit">تغيير الباسورد</button></form>`;
   $('#pwForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.updateUser({password:e.target.np.value});if(error){notify('تعذر التغيير: '+error.message);return}e.target.reset();notify('تم تغيير الباسورد')}}
   $('#bkExp').onclick=()=>{db.settings.lastBackup=today();save();download('gym-backup-'+today()+'.json',JSON.stringify(db),'application/json')};
-  $('#pinBtn').onclick=pinModal;if($('#lockBtn'))$('#lockBtn').onclick=lock;
+  $('#pinBtn').onclick=pinModal;$('#lPinSet').onclick=ladiesPinModal;if($('#lockBtn'))$('#lockBtn').onclick=lock;
   $('#bkImp').onclick=()=>$('#importFile').click();
   $('#bkReset').onclick=()=>{if(confirm('هيتم مسح كل البيانات نهائيًا (حسابات الدخول هتفضل زي ما هي). متأكد؟')){const ac=db.settings.accounts;db=defaults();if(ac)db.settings.accounts=ac;save();applyBrand();refresh();notify('تم المسح')}};
 }
