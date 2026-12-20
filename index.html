@@ -464,7 +464,7 @@ const SB_MAP={
 let sbSnap={},sbSettingsSnap='',sbTimer=null,sbBusy=false,sbAgain=false;
 function resetSnap(){SB_ORDER.forEach(t=>sbSnap[t]=new Map());sbSettingsSnap=''}
 resetSnap();
-const settingsRow=()=>({id:1,gym_name:(db.settings&&db.settings.gym)||'GYM MANAGER',wa:db.wa||{},extra:{owner:db.settings.owner||'',phone:db.settings.phone||'',addr:db.settings.addr||''}});
+const settingsRow=()=>({id:1,gym_name:(db.settings&&db.settings.gym)||'GYM MANAGER',wa:db.wa||{},extra:{owner:db.settings.owner||'',phone:db.settings.phone||'',addr:db.settings.addr||'',lpin:db.settings.lpin||''}});
 function scheduleSync(){try{if(!AUTH)return}catch(e){return}clearTimeout(sbTimer);sbTimer=setTimeout(syncNow,600)}
 async function syncNow(){
   if(sbBusy){sbAgain=true;return}
@@ -623,7 +623,20 @@ function renderChart(count){
   cur.forEach((v,i)=>{const g=document.createElement('div');g.className='bar-group';g.innerHTML=`<div class="bar" style="height:${prev[i]/max*100}%" title="${fmt(prev[i])}"></div><div class="bar primary" style="height:${v/max*100}%" title="${fmt(v)}"></div><span class="bar-label">${names[i]}</span>`;chart.appendChild(g)});
 }
 
-let mFilter='all';
+let mFilter='all',ladiesOK=false;
+function ladiesGate(){
+  const has=!!S().lpin,H=$('#page-ladies'),O=$('#page-members');if(O)O.innerHTML='';
+  H.innerHTML=`<section class="panel" style="max-width:420px;margin:60px auto;text-align:center"><div style="font-size:34px;color:var(--green)">♀</div><h3 style="margin:10px 0 6px">قسم الحريمي</h3><p style="color:var(--muted);font-size:13px;margin:0 0 16px">${has?'اكتب الباسورد عشان تدخل القسم':'اعمل باسورد للقسم (4 حروف على الأقل)'}</p><form id="lgate"><input class="inp" id="lgPw" type="password" autocomplete="off" placeholder="الباسورد" style="width:100%;margin-bottom:10px">${has?'':'<input class="inp" id="lgPw2" type="password" autocomplete="off" placeholder="تأكيد الباسورد" style="width:100%;margin-bottom:10px">'}<button class="primary-btn" type="submit" style="width:100%">${has?'دخول':'حفظ ودخول'}</button><p id="lgErr" style="color:var(--red);font-size:13px;min-height:18px;margin:10px 0 0"></p></form></section>`;
+  const err=t=>{$('#lgErr').textContent=t};
+  $('#lgate').onsubmit=e=>{e.preventDefault();const v=$('#lgPw').value;
+    if(has){if(hsh(v)!==S().lpin){err('الباسورد غلط');$('#lgPw').value='';return}}
+    else{if(v.length<4){err('الباسورد 4 حروف على الأقل');return}if(v!==$('#lgPw2').value){err('الباسوردين مش متطابقين');return}S().lpin=hsh(v);save()}
+    ladiesOK=true;pageMembers('f')};
+  setTimeout(()=>{const i=$('#lgPw');if(i)i.focus()},50);
+}
+function ladiesPinModal(){
+  openModal('تغيير باسورد قسم الحريمي',fld('الباسورد الجديد (4 حروف على الأقل)','np','password','','required minlength="4" autocomplete="new-password"'),f=>{S().lpin=hsh(f.np);save();notify('تم تغيير باسورد القسم')});
+}
 function memberForm(m){
   m=m||{};
   const planOpts=db.plans.map(p=>[p.id,`${p.name} — ${fmt(p.price)} ج.م`]);
@@ -635,6 +648,7 @@ function memberForm(m){
 }
 function addMemberModal(){
   if(!need('member.add'))return;
+  if(current==='ladies'&&AUTH&&AUTH.role==='admin'&&!ladiesOK)return;
   const g=(current==='ladies'||(AUTH&&AUTH.role==='ladies'))?'f':'m';
   if(!db.plans.length){notify('أضف باقة الأول من قسم الباقات');return}
   openModal(g==='f'?'إضافة عضوة جديدة (قسم الحريمي)':'إضافة عضو جديد',memberForm(),f=>{
@@ -681,7 +695,7 @@ function pageMembers(scope){
     <button class="member-stat ${mFilter==='bad'?'chosen':''}" data-mf="bad"><span class="member-stat-icon red">!</span><span><small>اشتراكات منتهية</small><b>${fmt(counts.bad)}</b></span></button>
   </section>
   <section class="panel member-list-panel">
-    <div class="member-tools-top"><div><h3>قائمة الأعضاء</h3><p>عرض ${fmt(rows.length)} من ${fmt(all.length)} عضو</p></div><div class="row">${can('member.export')?'<button class="ghost-btn" id="mExport">⇩ تصدير CSV</button>':''}<button class="ghost-btn" id="mPrint">▤ طباعة البطاقات</button><button class="ghost-btn" id="mCloud">☁ حفظ الكروت على Supabase</button></div></div>
+    <div class="member-tools-top"><div><h3>قائمة الأعضاء</h3><p>عرض ${fmt(rows.length)} من ${fmt(all.length)} عضو</p></div><div class="row">${can('member.export')?'<button class="ghost-btn" id="mExport">⇩ تصدير CSV</button>':''}${SC==='f'&&AUTH&&AUTH.role==='admin'?'<button class="ghost-btn" id="lPin">🔑 باسورد القسم</button>':''}<button class="ghost-btn" id="mPrint">▤ طباعة البطاقات</button><button class="ghost-btn" id="mCloud">☁ حفظ الكروت على Supabase</button></div></div>
     <div class="member-filters">
       <label class="member-search"><span>⌕</span><input id="memberSearch" value="${esc(localQ)}" placeholder="ابحث بالاسم أو الموبايل أو كود العضوية..."></label>
       <select class="select" id="mFilterSel" aria-label="فلترة الحالة"><option value="all">كل الحالات</option><option value="ok">نشط</option><option value="warn">قرب ينتهي</option><option value="bad">منتهي</option></select>
@@ -704,6 +718,7 @@ function pageMembers(scope){
   $('#memberSort').value=sortBy;
   $('#mAdd').onclick=addMemberModal;
   $('#mAddEmpty')?.addEventListener('click',addMemberModal);
+  if($('#lPin'))$('#lPin').onclick=ladiesPinModal;
   $('#mPrint').onclick=()=>printCards(rows);
   $('#mCloud').onclick=()=>uploadAllCards(rows);
   if($('#mExport'))$('#mExport').onclick=()=>download((SC==='f'?'gym-ladies-':'gym-members-')+today()+'.csv',csvText,'text/csv;charset=utf-8');
@@ -1174,9 +1189,9 @@ function receipt(id){const p=db.payments.find(x=>x.id===id);if(!p)return;const m
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 const titles={ladies:'قسم الحريمي',dashboard:'أهلاً بيك في لوحة التحكم 👋',members:'إدارة الأعضاء',plans:'الاشتراكات والباقات',payments:'المدفوعات والحسابات',finance:'المالية والمصروفات',attendance:'الحضور والانصراف',trainers:'المدربين',reports:'التقارير',settings:'الإعدادات',whatsapp:'واتساب والتنبيهات'};
-const renderers={dashboard:renderDashboard,members:()=>pageMembers('m'),ladies:()=>pageMembers('f'),plans:pagePlans,payments:pagePayments,finance:pageFinance,attendance:pageAttendance,trainers:pageTrainers,reports:pageReports,settings:pageSettings,whatsapp:pageWhatsapp};
+const renderers={dashboard:renderDashboard,members:()=>pageMembers('m'),ladies:()=>{if(AUTH&&AUTH.role==='admin'&&!ladiesOK){ladiesGate();return}pageMembers('f')},plans:pagePlans,payments:pagePayments,finance:pageFinance,attendance:pageAttendance,trainers:pageTrainers,reports:pageReports,settings:pageSettings,whatsapp:pageWhatsapp};
 let current='dashboard';
-function show(p){if(!canSee(p))p='dashboard';current=p;document.body.dataset.page=p;document.querySelectorAll('.tab[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#tab-more').classList.toggle('active',['plans','finance','trainers','reports','settings','whatsapp'].includes(p));$('#fab').classList.toggle('show',!!fabs[p]&&!(p==='plans'&&!can('plan.manage')));window.scrollTo(0,0);document.querySelectorAll('.nav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('show',x.id==='page-'+p));$('#pageTitle').textContent=titles[p];$('#sidebar').classList.remove('open');renderers[p]()}
+function show(p){if(!canSee(p))p='dashboard';if(p!=='ladies')ladiesOK=false;current=p;document.body.dataset.page=p;document.querySelectorAll('.tab[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('#tab-more').classList.toggle('active',['plans','finance','trainers','reports','settings','whatsapp'].includes(p));$('#fab').classList.toggle('show',!!fabs[p]&&!(p==='plans'&&!can('plan.manage')));window.scrollTo(0,0);document.querySelectorAll('.nav button[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('show',x.id==='page-'+p));$('#pageTitle').textContent=titles[p];$('#sidebar').classList.remove('open');renderers[p]()}
 function refresh(){renderers[current]()}
 document.querySelectorAll('.nav button[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 $('#searchInput').addEventListener('input',e=>{Q=e.target.value.trim().toLowerCase();if(current!=='dashboard')refresh()});
@@ -1344,7 +1359,7 @@ function enterApp(acc){
 function showLogin(){
   AUTH=null;
   document.body.classList.add('auth-out');
-  delete document.body.dataset.role;delete document.body.dataset.sect;
+  delete document.body.dataset.role;delete document.body.dataset.sect;ladiesOK=false;
   lgSignup=false;$('#lgForm').reset();lgSetRole('admin');lgMsg('');lgApply();
   lgCheckFree().catch(()=>{});
   setTimeout(()=>$('#lgEmail').focus(),50);
